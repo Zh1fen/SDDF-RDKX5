@@ -1,0 +1,30 @@
+model_parameters:
+  onnx_model: /workspace/ovcod-baselines/dosod-m-ovcod87.onnx
+  march: bayes-e
+  output_model_file_prefix: dosod-m-ovcod87-int8
+  working_dir: /workspace/ovcod-baselines/compiled-m
+  remove_node_type: Quantize;Dequantize;Transpose;Cast;Reshape
+  layer_out_dump: false
+input_parameters:
+  input_name: images
+  input_type_train: rgb
+  input_layout_train: NCHW
+  input_shape: 1x3x640x640
+  input_batch: 1
+  norm_type: data_scale
+  mean_value: ''
+  scale_value: 0.003921568627451
+  input_layout_rt: NHWC
+  input_type_rt: nv12
+calibration_parameters:
+  cal_data_dir: /workspace/ovcod-baselines/calibration
+  cal_data_type: float32
+  preprocess_on: false
+  calibration_type: max
+  max_percentile: 0.99995
+  optimization: set_all_nodes_int16;set_Conv_input_int8;set_Conv_output_int8;
+compiler_parameters:
+  compile_mode: latency
+  debug: false
+  optimize_level: O3
+  jobs: 5

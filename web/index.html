@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="在 RDK X5 上用同一张图片对比 SDDF、DOSOD 和多代 YOLO。">
+  <title>SDDF · 图片检测</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" aria-label="SDDF"><span class="brand-mark" aria-hidden="true"></span>SDDF</div>
+      <span id="health" class="health" role="status"><span aria-hidden="true"></span>正在连接 RDK X5</span>
+    </div>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <h1 id="title">图片目标检测</h1>
+      <p>上传图片，在 RDK X5 上对比 SDDF、DOSOD 和多代 YOLO 的检测框与耗时。</p>
+    </section>
+    <div class="workspace">
+      <section class="panel image-panel" aria-labelledby="image-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="image-title">图片预览</h2>
+            <p id="file-name" class="file-name">尚未选择图片</p>
+          </div>
+          <button id="choose-again" class="button secondary" type="button" hidden>更换图片</button>
+        </div>
+        <div id="viewer" class="viewer">
+          <div id="empty" class="empty">
+            <div class="image-icon" aria-hidden="true"></div>
+            <p class="empty-title">拖入一张图片</p>
+            <p class="image-format">JPEG、PNG 或 WebP，最大 12 MiB</p>
+            <button id="choose" class="button light" type="button">选择图片</button>
+          </div>
+          <canvas id="canvas" aria-label="上传的图片与检测框" hidden></canvas>
+        </div>
+        <input id="file" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
+        <div class="image-footer">
+          <div class="sample-heading">
+            <h3 id="sample-title" hidden>试用示例</h3>
+            <label class="toggle"><input id="show-labels" type="checkbox" checked>显示标签</label>
+          </div>
+          <div id="samples" class="samples" hidden role="group" aria-labelledby="sample-title">
+            <button id="demo" class="sample" type="button" data-url="/sample.jpg">
+              <img alt="">
+              <span>猫头鹰</span>
+            </button>
+            <button class="sample" type="button" data-url="/samples/butterfly.jpg">
+              <img alt="">
+              <span>蝴蝶</span>
+            </button>
+            <button class="sample" type="button" data-url="/samples/cat.jpg">
+              <img alt="">
+              <span>猫</span>
+            </button>
+            <button class="sample" type="button" data-url="/samples/lizard.jpg">
+              <img alt="">
+              <span>蜥蜴</span>
+            </button>
+            <button class="sample" type="button" data-url="/samples/seahorse.jpg">
+              <img alt="">
+              <span>海马</span>
+            </button>
+          </div>
+        </div>
+      </section>
+      <aside class="side" aria-label="检测设置与结果">
+        <section class="panel settings" aria-labelledby="settings-title">
+          <div class="section-head"><h2 id="settings-title">检测设置</h2><span id="precision" class="precision">混合精度</span></div>
+          <form id="detect-form">
+            <fieldset>
+              <legend>模型</legend>
+              <div class="model-options">
+                <label><input type="radio" name="model" value="s" checked><span>SDDF-S</span></label>
+                <label><input type="radio" name="model" value="m"><span>SDDF-M</span></label>
+                <label><input type="radio" name="model" value="l"><span>SDDF-L</span></label>
+                <label><input type="radio" name="model" value="dosod-s"><span>DOSOD-S</span></label>
+                <label><input type="radio" name="model" value="dosod-m"><span>DOSOD-M</span></label>
+                <label><input type="radio" name="model" value="dosod-l"><span>DOSOD-L</span></label>
+              </div>
+              <div class="model-options yolo-options">
+                <label class="model-wide"><input type="radio" name="model" value="yolo-world"><span>YOLO-World · 官方示例</span></label>
+                <label><input type="radio" name="model" value="yolov5s"><span>YOLOv5s</span></label>
+                <label><input type="radio" name="model" value="yolov8n"><span>YOLOv8n</span></label>
+                <label><input type="radio" name="model" value="yolo11m"><span>YOLO11m</span></label>
+                <label><input type="radio" name="model" value="yolo12n"><span>YOLO12n</span></label>
+              </div>
+              <p id="vocabulary" class="vocabulary">OVCOD-D · 87 类</p>
+              <details id="prompt-details" class="prompt-details" hidden>
+                <summary>查看提示词</summary><p id="prompts"></p>
+              </details>
+            </fieldset>
+            <div class="numeric-fields">
+              <label for="confidence">最低原始分数
+                <span class="number-field"><input id="confidence" name="confidence" type="number" min="0.1" max="100" step="0.1" value="1.0" required><span>%</span></span>
+              </label>
+              <label for="limit">最多显示
+                <span class="number-field"><input id="limit" name="limit" type="number" min="1" max="300" step="1" value="5" required><span>个框</span></span>
+              </label>
+            </div>
+            <div class="actions">
+              <button id="run" class="button primary" type="submit" disabled>开始检测</button>
+              <button id="compare" class="button secondary" type="button" disabled>同图对比</button>
+            </div>
+          </form>
+        </section>
+        <section class="panel results" aria-labelledby="results-title">
+          <div class="section-head"><h2 id="results-title">检测结果</h2><span id="result-model" class="precision" hidden></span></div>
+          <p id="feedback" class="feedback" role="status">选择图片后即可开始。</p>
+          <div id="metrics" class="metrics" hidden>
+            <div><strong id="count">—</strong><span>显示框数</span></div>
+            <div><strong id="inference">—</strong><span>模型运行</span></div>
+            <div><strong id="latency">—</strong><span>板端处理</span></div>
+          </div>
+          <label id="score-options" class="toggle score-options" hidden>
+            <input id="corrected-score" type="checkbox" checked>显示偏置校正分数
+          </label>
+          <div id="detections" class="detections" hidden>
+            <table>
+              <thead><tr><th scope="col">类别</th><th id="score-heading" scope="col">校正分数</th></tr></thead>
+              <tbody id="detection-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <section id="comparison" class="panel results" aria-labelledby="comparison-title" hidden>
+      <div class="section-head"><h2 id="comparison-title">同图对比</h2></div>
+      <p class="comparison-help">点模型名切换检测框。SDDF、DOSOD、YOLO-World 共用 OVCOD-D 87 类，常规 YOLO 使用 COCO 80 类。</p>
+      <table>
+        <thead><tr><th scope="col">模型</th><th scope="col">检出</th><th scope="col">模型运行</th><th scope="col">板端处理</th></tr></thead>
+        <tbody id="comparison-rows"></tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

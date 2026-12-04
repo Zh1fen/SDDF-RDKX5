@@ -1,0 +1,19 @@
+[Unit]
+Description=SDDF image detection on RDK X5
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/sddf-rdkx5
+ExecStart=/usr/bin/python3 -B -u web/server.py
+Restart=on-failure
+RestartSec=3
+DynamicUser=yes
+SupplementaryGroups=misc
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=1
+
+[Install]
+WantedBy=multi-user.target
