@@ -19,6 +19,8 @@ mkdir -p accelerated/projection accelerated/visual-head-convsum-precise accelera
 "$python" accelerated/export_full.py
 "$python" recipes/sddf/rewrite_peak.py --scale "$SDDF_SCALE"
 cd "/workspace/build/sddf-$SDDF_SCALE"
-hb_mapper makertbin --config "/workspace/recipes/sddf/mapper-$SDDF_SCALE.yaml" --model-type onnx
+cp "/workspace/recipes/sddf/mapper-$SDDF_SCALE.yaml" mapper.yaml
+hb_mapper makertbin --config mapper.yaml --model-type onnx
+test -s "output/sddf-$SDDF_SCALE-sf-glu-bpu.bin"
 '
 printf 'BIN: build/sddf-%s/output/sddf-%s-sf-glu-bpu.bin\n' "$scale" "$scale"
