@@ -1,14 +1,18 @@
 """Read selected OVCOD-D image files from the official ModelScope ZIP."""
+import argparse
 import concurrent.futures
+import hashlib
 import io
 import json
-import os
 from pathlib import Path, PurePosixPath
 import random
 import re
+import struct
+import tempfile
 import time
 import urllib.request
 import zipfile
+import zlib
 
 ROOT = Path("downloads/ovcod")
 URL = "https://www.modelscope.cn/datasets/yifengzhan/OVCOD-D/resolve/master/images"
@@ -91,42 +95,79 @@ def choose():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", type=Path, help="Use a local copy of the official images ZIP")
+    args = parser.parse_args()
+
     dataset = choose()
-    with zipfile.ZipFile(RemoteArchive()) as archive:
-        zips = {str(PurePosixPath(entry.filename)): entry for entry in archive.infolist()}
+    checksums = {}
+    for line in Path("recipes/sample-images.sha256").read_text().splitlines():
+        digest, path = line.split("  ", 1)
+        checksums[Path(path)] = digest
 
-    def extract(item):
-        split, row = item
-        rel = PurePosixPath("images", split, row["file_name"])
-        entry = zips[str(rel)]
-        target = ROOT / rel
-        if target.is_file() and target.stat().st_size == entry.file_size:
-            return
-        target.parent.mkdir(parents=True, exist_ok=True)
-        # Standard ZIP local file header, then the variable-length fields and payload.
-        import struct
-        import zlib
-        header = http_range(entry.header_offset, 30)
-        if header[:4] != b"PK\x03\x04":
-            raise ValueError(f"Invalid ZIP local header for {rel}")
-        filename_length, extra_length = struct.unpack_from("<HH", header, 26)
-        payload = http_range(entry.header_offset + 30 + filename_length + extra_length, entry.compress_size)
-        if entry.compress_type == zipfile.ZIP_DEFLATED:
-            payload = zlib.decompress(payload, -15)
-        elif entry.compress_type != zipfile.ZIP_STORED:
-            raise ValueError(f"Unsupported ZIP method for {rel}")
-        if len(payload) != entry.file_size or zlib.crc32(payload) != entry.CRC:
-            raise ValueError(f"ZIP integrity check failed for {rel}")
-        temp = target.with_suffix(".part")
-        temp.write_bytes(payload)
-        temp.replace(target)
+    def publish(path, payload):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as file:
+            temporary = Path(file.name)
+            try:
+                file.write(payload)
+                file.close()
+                temporary.replace(path)
+            finally:
+                temporary.unlink(missing_ok=True)
 
-    items = [(split, row) for split in ("train", "test") for row in dataset[split]]
-    with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
-        for count, _ in enumerate(pool.map(extract, items), start=1):
-            if count % 12 == 0:
-                print(f"Verified {count}/{len(items)} image files", flush=True)
-    (ROOT / "deployment-sample.json").write_text(json.dumps(dataset, indent=2) + "\n")
+    def verified(payload, target):
+        return hashlib.sha256(payload).hexdigest() == checksums[target]
+
+    files = [
+        (PurePosixPath("images", split, row["file_name"]), ROOT / "images" / split / row["file_name"])
+        for split in ("train", "test") for row in dataset[split]
+    ]
+    if {path for _, path in files} != checksums.keys():
+        raise ValueError("OVCOD-D annotations do not match the released calibration and smoke-test sample.")
+    missing = [(rel, path) for rel, path in files if not path.is_file() or not verified(path.read_bytes(), path)]
+
+    def save(payload, path):
+        if not verified(payload, path):
+            raise ValueError(f"Release checksum mismatch for {path}")
+        publish(path, payload)
+
+    if missing and args.archive is not None:
+        with zipfile.ZipFile(args.archive) as archive:
+            for rel, target in missing:
+                save(archive.read(str(rel)), target)
+    elif missing:
+        try:
+            with zipfile.ZipFile(RemoteArchive()) as archive:
+                entries = {str(PurePosixPath(entry.filename)): entry for entry in archive.infolist()}
+
+            def extract(item):
+                rel, target = item
+                entry = entries[str(rel)]
+                header = http_range(entry.header_offset, 30)
+                if header[:4] != b"PK\x03\x04":
+                    raise ValueError(f"Invalid ZIP local header for {rel}")
+                filename_length, extra_length = struct.unpack_from("<HH", header, 26)
+                payload = http_range(entry.header_offset + 30 + filename_length + extra_length, entry.compress_size)
+                if entry.compress_type == zipfile.ZIP_DEFLATED:
+                    payload = zlib.decompress(payload, -15)
+                elif entry.compress_type != zipfile.ZIP_STORED:
+                    raise ValueError(f"Unsupported ZIP method for {rel}")
+                if len(payload) != entry.file_size or zlib.crc32(payload) != entry.CRC:
+                    raise ValueError(f"ZIP integrity check failed for {rel}")
+                save(payload, target)
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                for count, _ in enumerate(pool.map(extract, missing), start=1):
+                    if count % 12 == 0 or count == len(missing):
+                        print(f"Downloaded and verified {count}/{len(missing)} sample images", flush=True)
+        except OSError as error:
+            parser.exit(1, f"Could not read the ModelScope ZIP by ranges: {error}. "
+                        "Download the official images ZIP and set SDDF_IMAGES_ZIP. See docs/build.md.\n")
+
+    manifest = ROOT / "deployment-sample.json"
+    publish(manifest, (json.dumps(dataset, indent=2) + "\n").encode())
+    print(f"Verified {len(files)} sample images (48 train, 24 test).")
 
 
 if __name__ == "__main__":

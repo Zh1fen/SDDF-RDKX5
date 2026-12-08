@@ -1,22 +1,26 @@
 # SDDF on RDK X5
 
-在地瓜机器人 RDK X5 上编译和运行 **SDDF-S / M / L**，支持浏览器上传图片、检测 API，以及与 DOSOD、YOLO-World 的同图对比。这是 [SDDF](https://github.com/Zh1fen/SDDF) 的部署配套仓库。训练代码和原始权重由上游项目维护。
-
-## 两端怎么分工
-
-| 运行位置 | 工作 | 对应目录 |
-| --- | --- | --- |
-| x86-64 Linux 或 Windows WSL 2 | 下载权重和校准数据，导出 ONNX，用 OpenExplorer 量化并编译 Bayes-E BIN | [recipes/](recipes/)、[ovcod-baselines/](ovcod-baselines/) |
-| RDK X5 | 加载 BIN，由 BPU 执行模型，CPU 处理图像预处理、检测框解码和 NMS | [deploy/](deploy/)、[accelerated/](accelerated/) |
-| RDK X5 | 提供网页和 HTTP API，浏览器可在同一张图上切换模型 | [web/](web/) |
-
-从 WSL 传到 RDK 的主要产物是 `.bin`。RDK 使用 RDK OS 的运行时，模型转换所用的 Docker 在开发机上运行。
+在地瓜机器人 RDK X5 上运行 **SDDF-S / M / L**。仓库提供单 BIN 的导出、混合精度量化与编译，以及板端网页和检测 API。[SDDF 上游仓库](https://github.com/Zh1fen/SDDF)维护训练代码和原始权重。
 
 ## 快速开始
 
-1. 从原始 checkpoint 构建 SDDF-S 的单 BIN，或准备已有的同版本 BIN。见 [WSL 2 与 Linux 编译](docs/build.md)。
-2. 在 RDK X5 上克隆此仓库，将 BIN 放入 `models/`。启动 `python3 web/server.py` 后，即可通过 SSH 转发访问网页。完整命令和 systemd 配置见 [板端部署与 API](docs/rdk.md)。
-3. 可选。在同一套 OVCOD-D **87 个类别主提示词**下比较 SDDF、DOSOD 和 YOLO-World。见 [对比模型与词表](docs/baselines.md)。
-4. 可选。启用 [YOLO-World 自定义提示词](docs/baselines.md#在网页启用自定义提示词)。安装板端文本编码器后，网页和 API 都可以用自定义类别检测。同图对比仍使用默认词表。
+在 x86-64 Linux 或 WSL 2 的 Ubuntu 装好 Docker，进入本仓库，运行下面三条命令。把 `user@rdk-host` 换成板子的 SSH 地址或别名。
 
-仓库包含源码和配置。模型权重、生成的 ONNX/BIN、数据集图片和厂商工具链分别从原发布渠道获取。源码沿用 SDDF 的 [GPL-3.0 许可证](LICENSE)，外部模型、数据和 SDK 适用各自的许可。
+```bash
+bash recipes/prepare.sh
+bash recipes/sddf/build.sh s
+bash recipes/deploy_board.sh user@rdk-host s
+```
+
+第一条检出固定版本的 SDDF 并构建 OpenExplorer 导出镜像。第二条自动准备已校验的权重与校准数据，生成 `build/sddf-s/output/sddf-s-sf-glu-bpu.bin`。第三条把板端运行代码和 BIN 复制到 RDK 用户家目录下的 `sddf-rdkx5/`。在 RDK 上进入这个目录，运行 `python3 web/server.py`，再按 [板端部署与 API](docs/rdk.md) 打开网页或验证接口。
+
+首次安装 Docker、镜像下载失败、ModelScope 下载失败，以及 M/L 的构建方法，见 [WSL 2 与 Linux 编译指南](docs/build.md)。
+
+## 板端功能
+
+- 上传图片或使用 HTTP API。在只安装 SDDF-S BIN 的情况下也可启动服务。
+- 用 OVCOD-D 的 87 个类别比较 SDDF、DOSOD 和 YOLO-World，也可接入板载的常规 YOLO。[对比模型配置](docs/baselines.md)
+- 给 YOLO-World 输入自定义类别，使用现有 BPU BIN 检测。[自定义提示词](docs/baselines.md#在网页启用自定义提示词)
+- 用真实图片进行板端冒烟检查和 1/8 worker 性能测试。[验证与计时方法](docs/rdk.md#验证与性能测试)
+
+模型权重、生成的 ONNX/BIN、数据集图片和厂商工具链由各自的发布渠道提供。源码沿用 SDDF 的 [GPL-3.0 许可证](LICENSE)，外部资源适用各自的许可。

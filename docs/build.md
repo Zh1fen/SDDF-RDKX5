@@ -1,49 +1,73 @@
 # 在 WSL 2 或 Linux 上编译 SDDF
 
-在 x86-64 Linux 或 Windows WSL 2 Ubuntu 中操作。示例使用 OpenExplorer X5 CPU 工具链 **v1.2.8**，容器内为 Ubuntu 20.04，开发机使用的是 WSL Ubuntu 24.04。先按厂商文档安装或导入对应镜像，并确认当前用户可以运行 Docker。
+开发机使用 **x86-64 Linux**。实测宿主是 WSL 2 Ubuntu 24.04，Docker 容器使用厂商的 Ubuntu 20.04 + Python 3.10 + **OpenExplorer X5 CPU v1.2.8**。开发机用 CPU 即可完成转换。RDK X5 使用板端自带的 BPU 运行时。建议给开发环境预留至少 25 GB 空间，编译多个尺寸时多留一些。[地瓜机器人 v1.2.8 工具链](https://developer.d-robotics.cc/rdk_x_doc/en/Advanced_development/toolchain_development/rdk_x5/oe_toolchain_v1.2.8)
+
+## 1. 准备 Docker
+
+如果使用 Windows，在 PowerShell 中安装并打开 WSL 2。
+
+```powershell
+wsl --install -d Ubuntu-24.04
+wsl -l -v
+wsl -d Ubuntu-24.04
+```
+
+下面在 Ubuntu 终端中执行。已有能运行的 Docker Engine 可跳过安装，直接运行 `docker info`。使用 WSL 时把仓库放在 Linux 的 `~` 下。
 
 ```bash
+sudo apt update
+sudo apt install -y docker.io git curl ca-certificates python3 util-linux
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+newgrp docker
+docker info
+```
+
+在 WSL 中如果 `systemctl` 提示 PID 1 不是 systemd，按微软文档在 Ubuntu 的 `/etc/wsl.conf` 设置 `[boot]` 下的 `systemd=true`，从 Windows PowerShell 运行 `wsl --shutdown`，再进入 Ubuntu。使用官方 Docker Engine 软件源的步骤也可直接参考 Docker 的安装文档。[微软 WSL systemd 文档](https://learn.microsoft.com/windows/wsl/systemd) · [Docker Engine Ubuntu 安装](https://docs.docker.com/engine/install/ubuntu/)
+
+## 2. 构建导出镜像
+
+进入本仓库根目录运行。脚本在 `repo/` 检出验证过的 SDDF commit，并用 [Dockerfile](../recipes/docker/Dockerfile) 构建 `sddf-rdkx5-export:oe1.2.8`。Torch CPU、TorchVision、MMCV 以及 ONNX 等依赖都在镜像内安装。再次执行会复用 Docker 构建缓存。
+
+```bash
+bash recipes/prepare.sh
+```
+
+已有 OpenExplorer 镜像时会直接使用。若 Docker Hub 下载失败，可从官方地址下载镜像归档并载入，然后重跑上一条命令。
+
+```bash
+curl -fL --retry 3 -o openexplorer-x5-cpu-v1.2.8.tar.gz \
+  'https://d-robotics-aitoolchain.oss-cn-beijing.aliyuncs.com/oe_x5/1.2.8/docker_openexplorer_ubuntu_20_x5_cpu_v1.2.8.tar.gz'
+docker load -i openexplorer-x5-cpu-v1.2.8.tar.gz
 docker image inspect openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8
-git clone https://github.com/Zh1fen/sddf-rdkx5.git
-cd sddf-rdkx5
-git clone https://github.com/Zh1fen/SDDF.git repo
-git -C repo checkout eaaf9335d79abbe237350cc5f1c23d08188e3d80
-bash recipes/fetch_assets.sh s
+bash recipes/prepare.sh
 ```
 
-`fetch_assets.sh` 从 ModelScope 取 SDDF checkpoint、OVCOD-D 标注和 tokenizer。抽样脚本使用 HTTP Range 下载图像，并按 ZIP 的 CRC 验证内容。编译校准使用训练集 48 张图，浮点导出检查使用测试集中的样例。
+初次准备访问 GitHub、PyTorch wheel 源、OpenMMLab wheel 源和 PyPI。若宿主已配置本地代理且容器无法访问，可在 Linux Docker Engine 上尝试 `SDDF_DOCKER_BUILD_NETWORK=host bash recipes/prepare.sh`，或者为 Docker 构建配置代理。已有对应版本的镜像源时，可按需设置 `SDDF_PYTORCH_INDEX_URL` 和 `SDDF_MMCV_WHEEL_LINKS`。镜像源应提供 Dockerfile 中固定的 CPU wheel 版本。第二步生成的镜像可以通过 `docker save` / `docker load` 在 x86-64 开发机之间迁移。[Docker 构建代理文档](https://docs.docker.com/engine/cli/proxy/)
 
-## 准备导出环境
-
-在同一个工具链镜像内创建隔离的导出环境。MMYOLO 0.6.0 的版本检查需要允许该导出环境使用 MMCV 2.1.0。
-
-```bash
-docker run --rm -v "$PWD:/workspace" -w /workspace --entrypoint bash \
-  openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8 -euc '
-python3.10 -m venv .export-env
-p=.export-env/bin/python
-"$p" -m pip install torch==2.1.2 torchvision==0.16.2 --index-url https://download.pytorch.org/whl/cpu
-"$p" -m pip install mmcv==2.1.0 -f https://download.openmmlab.com/mmcv/dist/cpu/torch2.1/index.html
-"$p" -m pip install -r recipes/requirements-export.txt
-sed -i "s/mmcv_version < digit_version(mmcv_maximum_version)/mmcv_version <= digit_version(mmcv_maximum_version)/" \
-  .export-env/lib/python3.10/site-packages/mmyolo/__init__.py
-'
-```
-
-## 导出、量化和编译
+## 3. 下载资产并编译
 
 ```bash
 bash recipes/sddf/build.sh s
+# 可单独构建 m、l，也可依次构建三个尺寸
+bash recipes/sddf/build.sh all
 ```
 
-对 M、L 分别运行 `bash recipes/fetch_assets.sh m`、`bash recipes/sddf/build.sh m`，或将参数换为 `l`。同一工作目录内依次编译不同尺寸，因为它们使用同一个校准目录。
+构建自动从 ModelScope 补齐所选尺寸的 checkpoint、OVCOD-D 标注和 CLIP tokenizer，并用 [发布资产校验表](../recipes/assets.sha256) 校验。SDDF checkpoint 自带 CLIP 权重。脚本按固定抽样表下载 48 张训练图用于校准和 24 张测试图用于验证。已有文件会先校验再复用。模型加载依赖 PyTorch 2.1.2，使用上游发布并通过校验的权重。
+
+样本默认通过 HTTP Range 从 ZIP 中按需下载。如果网络或代理无法传输 Range，可以把 [官方图像归档](https://www.modelscope.cn/datasets/yifengzhan/OVCOD-D/resolve/master/images) 保存为本地文件，再运行下面的命令。
+
+```bash
+SDDF_IMAGES_ZIP="$HOME/Downloads/OVCOD-D-images.zip" bash recipes/sddf/build.sh s
+```
+
+只下载资产时可以执行 `bash recipes/fetch_assets.sh s`。资产准备完后，转换容器关闭网络。编译会占用当前工作目录的共享校准缓存，在同一个目录内按尺寸顺序运行即可。
 
 | 产物 | SDDF-S 路径 |
 | --- | --- |
 | 重写后的 ONNX | `build/sddf-s/sddf-s-sf-glu-bpu.onnx` |
-| X5 BIN | `build/sddf-s/output/sddf-s-sf-glu-bpu.bin` |
-| 量化与编译配置 | [recipes/sddf/mapper-s.yaml](../recipes/sddf/mapper-s.yaml) |
+| RDK X5 BIN | `build/sddf-s/output/sddf-s-sf-glu-bpu.bin` |
+| 构建日志与产物校验 | `build/sddf-s/build.log`、`build/sddf-s/artifacts.sha256` |
+| 量化配置 | [recipes/sddf/mapper-s.yaml](../recipes/sddf/mapper-s.yaml) |
 
-导出流程从 checkpoint 计算 OVCOD-D 文本/子描述原型，先导出视觉和回归子图，再合并分类、门控与回归。编译前将图中的 SF-GLU 峰值索引计算改写为 Bayes-E 支持的运算。校准根据训练图像的激活范围计算量化参数，配置中为部分对误差敏感的节点指定 INT16。最终模型由一个 BIN 加载。
-
-编译完成后按 [板端部署步骤](rdk.md) 复制 BIN 并启动服务。
+导出从 checkpoint 计算 OVCOD-D 文本和子描述原型，先导出视觉与回归子图并和原始 PyTorch 结果比较，再合并分类、门控与回归。编译前把 SF-GLU 峰值索引改写为 Bayes-E 支持的运算。混合精度配置为部分对误差敏感的节点指定 INT16，其余节点按编译器配置量化。编译完成后按 [板端部署步骤](rdk.md) 传入 BIN。

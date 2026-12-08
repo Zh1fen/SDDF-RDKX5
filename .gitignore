@@ -13,6 +13,7 @@ __pycache__/
 /logs/
 /work/
 /build/sddf-*/
+/build/.sddf.lock
 /build/*/output/
 /accelerated/*/cal/
 /accelerated/projection/mapper.yaml

@@ -1,32 +1,27 @@
 # 在 RDK X5 上运行图片检测
 
-使用 RDK OS 自带的 BPU 运行时。用系统 Python 检查依赖。
+先在开发机按 [编译流程](build.md) 生成 BIN。下面三条命令分别在开发机、RDK 和开发机执行，把 `user@rdk-host` 换成板子的 SSH 地址。
 
 ```bash
-python3 -c 'import hbm_runtime, cv2, numpy, PIL'
-git clone https://github.com/Zh1fen/sddf-rdkx5.git
-cd sddf-rdkx5
-mkdir -p models
-```
+# 开发机，在仓库根目录
+bash recipes/deploy_board.sh user@rdk-host s
 
-将 [开发机编译出的 BIN](build.md) 传入板端的 `models/`。例如在 WSL 仓库根目录运行下面这条命令，把 `user@rdk-host` 换成板子的 SSH 地址。
-
-```bash
-scp build/sddf-s/output/sddf-s-sf-glu-bpu.bin user@rdk-host:~/sddf-rdkx5/models/
-```
-
-板端启动服务。
-
-```bash
+# RDK 终端，在 RDK OS 自带的系统 Python 中运行
 cd ~/sddf-rdkx5
+python3 -c 'import hbm_runtime, cv2, numpy, PIL'
 python3 web/server.py
+
+# 开发机的另一个终端
+ssh -N -L 8765:127.0.0.1:8765 user@rdk-host
 ```
 
-在电脑上开另一个终端运行 `ssh -N -L 8765:127.0.0.1:8765 user@rdk-host`，再打开 [检测网页](http://127.0.0.1:8765/) 上传自己的图片。要用局域网直接访问，可给服务加 `--host 0.0.0.0 --allow 192.168.1.0/24`，并把网段换成自己的网段。
+现在可以打开 [检测网页](http://127.0.0.1:8765/) 上传图片。局域网直接访问时，可给服务加 `--host 0.0.0.0 --allow 192.168.1.0/24`，把网段换成自己的网段。
 
-服务启动时按文件检查已安装的模型。单独安装 SDDF-S 即可启动。M、L 的文件名分别是 `sddf-m-sf-glu-bpu.bin` 和 `sddf-l-sf-glu-bpu.bin`。要添加 DOSOD 或 YOLO-World，见 [对比模型](baselines.md)。
+`deploy_board.sh` 默认部署到板端账号的 `~/sddf-rdkx5/`。第三个参数可指定家目录下的其他目录名。已有 BIN 时也可以手动把仓库源码复制到 RDK，再将 `sddf-s-sf-glu-bpu.bin` 放入 `models/`。服务启动时检查磁盘上的模型文件，SDDF-S 单独可用。M、L 也可用相同部署命令，分别指定 `m`、`l`。要添加 DOSOD 和 YOLO-World，见 [对比模型](baselines.md)。
 
-## HTTP API
+## 验证与性能测试
+
+服务启动后，在板端或通过前面的 SSH 转发运行。将 `photo.jpg` 换成与 Content-Type 对应的实际图片文件。
 
 ```bash
 curl -fsS http://127.0.0.1:8765/api/health
@@ -34,7 +29,19 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \
   'http://127.0.0.1:8765/api/detect?model=s&confidence=0.01&limit=5'
 ```
 
-`/api/health` 返回当前可选模型、词表与默认阈值。检测接口接收 JPEG、PNG 或 WebP 原始字节，单图最多 12 MiB 和 2,000 万像素。默认原始分数阈值是 **1%**。检测框坐标为原图像素坐标 `[x1, y1, x2, y2]`。`inference_ms` 为调用模型运行时的耗时。`processing_ms` 包含预处理、推理与后处理。服务缓存最近使用的两个模型，切换到未缓存的模型时会先加载 BIN。两个计时字段均从加载完成后开始统计。
+`health` 应包含 `s`；检测响应应包含 `model_id`、图像尺寸、耗时和 `detections`。根据照片内容，检测列表可以为空。
+
+在板端用同一张真实图测纯运行时吞吐量，保持图像、RDK 系统版本和散热条件一致。
+
+```bash
+bash recipes/benchmark_board.sh models/sddf-s-sf-glu-bpu.bin photo.jpg results/speed-s
+```
+
+脚本用与部署代码相同的预处理生成 640×640 NV12，分别用 `hrt_model_exec perf` 的 1 和 8 个 worker 跑 200 帧，记录 FPS、平均延迟和输入哈希。对比包含预处理、解码和 NMS 的耗时，可看下方的 API `processing_ms`。在已有完整仓库和样本目录的板子上，还可运行 `PYTHONPATH=deploy python3 accelerated/run_sparse.py --limit 24`，输出逐图耗时到 `results/x5-full-rerun.json`。24 张测试样本用于部署验证；全量 AP 需要完整 OVCOD-D 测试集和 LVIS 指标计算。
+
+## HTTP API
+
+`/api/health` 返回当前可选模型、词表与默认阈值。`POST /api/detect` 接收 JPEG、PNG 或 WebP 原始字节，单图最多 12 MiB 和 2,000 万像素。默认原始分数阈值是 **1%**。检测框坐标为原图像素坐标 `[x1, y1, x2, y2]`。 `inference_ms` 为调用模型运行时的耗时。`processing_ms` 包含预处理、推理与后处理。服务缓存最近使用的两个模型，切换到未缓存的模型时会先加载 BIN。两个计时字段均从加载完成后开始统计。
 
 SDDF 的网页可显示偏置校正分数，用于阅读单图结果。检测 API、排序与阈值判断使用原始分数。
 
@@ -47,10 +54,11 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \
 
 ## systemd
 
-如果把源码和 `models/` 安装到了 `/opt/sddf-rdkx5`，可使用仓库里的服务单元。它默认绑定板端本机。使用其他代码路径时先调整单元的 `WorkingDirectory`。
+长期运行时，把板端目录和 `models/` 安装到 `/opt/sddf-rdkx5`，再安装仓库中的服务单元。默认仅监听板端 localhost，可通过上述 SSH 转发打开网页。
 
 ```bash
-sudo install -m 644 web/sddf-web.service /etc/systemd/system/sddf-web.service
+sudo cp -r ~/sddf-rdkx5 /opt/
+sudo install -m 644 /opt/sddf-rdkx5/web/sddf-web.service /etc/systemd/system/sddf-web.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now sddf-web
 sudo systemctl status sddf-web
