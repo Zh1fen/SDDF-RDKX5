@@ -39,4 +39,23 @@ docker run --rm --network none -v "$PWD:/workspace" -w /workspace \
 
 脚本用官方词向量验证文本编码器，再输出 `web/yolo-world-ovcod87-embeddings.json`。把此文件复制到板端仓库的 `web/` 并重启服务。官方示例 BIN 单次接收 32 个词。页面对一张图运行 `32 + 32 + 23` 三批，合并检测结果，耗时计入三次调用。
 
+### 在网页启用自定义提示词
+
+准备上面用到的 CLIP 文件和官方参考词向量，用同一个导出环境生成文本 ONNX 和 tokenizer。
+
+```bash
+docker run --rm --network none -v "$PWD:/workspace" -w /workspace \
+  --entrypoint /workspace/.export-env/bin/python openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8 \
+  ovcod-baselines/export_text_encoder.py ovcod-baselines/text-runtime
+```
+
+将输出的 `clip-text.onnx` 和 `tokenizer.json` 放入板端 `web/text-encoder/`。板端需要 ONNX Runtime 和 Hugging Face Tokenizers。对于已安装 NumPy 1.26.4 的 RDK X5，可把两个库装入服务的私有目录，再重启服务。
+
+```bash
+python3 -m pip install --target web/text-encoder/deps --no-deps --only-binary :all: \
+  onnxruntime==1.20.1 tokenizers==0.15.2
+```
+
+选择 YOLO-World 后输入自定义类别，用逗号或换行分隔。一次最多 32 个类别，留空使用 87 类。「同图对比」使用各模型的默认词表。RDK 的 CPU 负责把文本转成向量并缓存，BPU 运行检测 BIN。
+
 常规 YOLO 使用 RDK OS 在 `/opt/hobot/model/x5/basic/` 提供的模型和 TROS DOSOD 包的 COCO 类别表。服务会显示已安装且依赖齐全的模型。

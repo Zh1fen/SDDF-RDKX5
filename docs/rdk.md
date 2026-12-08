@@ -38,6 +38,13 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \
 
 SDDF 的网页可显示偏置校正分数，用于阅读单图结果。检测 API、排序与阈值判断使用原始分数。
 
+安装 [YOLO-World 文本编码器](baselines.md#在网页启用自定义提示词) 后，可以用 `prompts` 指定最多 32 个类别。结果返回按顺序去重的 `prompts` 和 `prompt_encoding_ms`。第一次自定义检测还会初始化文本编码器，该耗时计入 `processing_ms`。
+
+```bash
+curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \
+  'http://127.0.0.1:8765/api/detect?model=yolo-world&prompts=domestic%20cat%2Cbicycle%20helmet'
+```
+
 ## systemd
 
 如果把源码和 `models/` 安装到了 `/opt/sddf-rdkx5`，可使用仓库里的服务单元。它默认绑定板端本机。使用其他代码路径时先调整单元的 `WorkingDirectory`。

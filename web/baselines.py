@@ -75,15 +75,22 @@ class BaselineDetector:
             prompt_count = shape[1]
             if tuple(files) != self.labels or prompt_count != score_width:
                 raise ValueError("YOLO-World embeddings do not match the OVCOD-D prompts or BIN")
+            self.prompt_shape = shape
             vectors = np.asarray(list(files.values()), dtype=np.float32)
-            for offset in range(0, len(vectors), prompt_count):
-                batch = vectors[offset:offset + prompt_count]
-                count = len(batch)
-                if count < prompt_count:
-                    batch = np.pad(batch, ((0, prompt_count - count), (0, 0)), mode="edge")
-                self.embedding_batches.append((offset, count, batch.reshape(shape)))
+            self.embedding_batches = self.batch_embeddings(vectors)
         elif score_width != len(self.labels):
             raise ValueError(f"DOSOD BIN returned {score_width} classes for {len(self.labels)} OVCOD-D prompts")
+
+    def batch_embeddings(self, vectors):
+        capacity = self.prompt_shape[1]
+        batches = []
+        for offset in range(0, len(vectors), capacity):
+            batch = vectors[offset:offset + capacity]
+            count = len(batch)
+            if count < capacity:
+                batch = np.pad(batch, ((0, capacity - count), (0, 0)), mode="edge")
+            batches.append((offset, count, batch.reshape(self.prompt_shape)))
+        return batches
 
     def forward(self, inputs, count):
         started = perf_counter()
@@ -94,7 +101,7 @@ class BaselineDetector:
         classes = scores.argmax(axis=1)
         return scores[np.arange(len(classes)), classes], boxes, classes, model_ms
 
-    def detect(self, image, confidence):
+    def detect(self, image, confidence, embeddings=None):
         height, width = image.shape[:2]
         ratio = SIZE / max(width, height)
         # YOLO-World rounds the scaled shape, while the DOSOD example truncates it.
@@ -105,14 +112,15 @@ class BaselineDetector:
         padded[:scaled_height, :scaled_width] = resized
         if self.config.embeddings is not None:
             rgb = np.ascontiguousarray(padded[:, :, ::-1].transpose(2, 0, 1)[None], dtype=np.float32)
-            scores, boxes, classes, model_ms = self.run_prompt_batches(rgb)
+            batches = self.embedding_batches if embeddings is None else self.batch_embeddings(embeddings)
+            scores, boxes, classes, model_ms = self.run_prompt_batches(rgb, batches)
         else:
             scores, boxes, classes, model_ms = self.forward({"images": to_nv12(padded)}, len(self.labels))
         return self.decode(scores, boxes, classes, image.shape, scaled_width, scaled_height, confidence), model_ms
 
-    def run_prompt_batches(self, rgb):
+    def run_prompt_batches(self, rgb, batches):
         scores, boxes, classes, duration = [], [], [], 0.0
-        for offset, count, embeddings in self.embedding_batches:
+        for offset, count, embeddings in batches:
             score, box, cls, elapsed = self.forward({"images": rgb, "vocab_embeddings": embeddings}, count)
             scores.append(score)
             boxes.append(box)

@@ -20,12 +20,14 @@ __pycache__/
 /ovcod-baselines/DOSOD/
 /ovcod-baselines/weights/
 /ovcod-baselines/clip/
+/ovcod-baselines/text-runtime/
 /ovcod-baselines/compiled-*/
 /ovcod-baselines/calibration/
 /ovcod-baselines/yolo-world-official-embeddings.json
 /web/yolo-world-ovcod87-embeddings.json
 /web/sample.jpg
 /web/samples/
+/web/text-encoder/
 *.bin
 *.onnx
 *.pth

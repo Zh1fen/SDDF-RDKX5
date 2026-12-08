@@ -94,6 +94,11 @@
               <details id="prompt-details" class="prompt-details" hidden>
                 <summary>查看提示词</summary><p id="prompts"></p>
               </details>
+              <div id="custom-prompt-settings" class="custom-prompt-settings" hidden>
+                <label for="custom-prompts">自定义提示词</label>
+                <textarea id="custom-prompts" rows="2" maxlength="3104" placeholder="cat, red backpack" aria-describedby="custom-prompt-help"></textarea>
+                <small id="custom-prompt-help">单模型检测时生效。用逗号或换行分隔，最多 32 个，留空用 OVCOD-D 87 类。</small>
+              </div>
             </fieldset>
             <div class="numeric-fields">
               <label for="confidence">最低原始分数

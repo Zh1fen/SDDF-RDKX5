@@ -23,6 +23,7 @@ ROOT = WEB.parent
 sys.path[:0] = [str(ROOT / "deploy"), str(ROOT / "accelerated")]
 from baselines import BASELINES, BaselineDetector
 from classic_yolo import CLASSIC_MODELS, COCO_LABELS, ClassicDetector
+from prompt_encoder import PromptEncoder, available as prompt_encoder_available, parse_prompts
 from run_batch import BoardGraph
 from run_sparse import infer
 from vision_io import decode_sparse, preprocess
@@ -112,6 +113,8 @@ class Detector:
         if not self.models:
             raise FileNotFoundError("Place at least one supported model BIN under models/; see docs/rdk.md")
         self.default_model = next(iter(self.models))
+        self.prompt_encoder = None
+        self.custom_prompts = prompt_encoder_available()
 
     def graph(self, model_id):
         if model_id in self.graphs:
@@ -137,12 +140,24 @@ class Detector:
             return model.path, COCO_LABELS
         return (model.path,)
 
-    def detect(self, model_id, confidence, limit, data, content_type):
+    def detect(self, model_id, confidence, limit, data, content_type, prompts=None):
         original = load_image(data, content_type)
         board = self.graph(model_id)
         model = self.models[model_id]
         started = perf_counter()
-        if model_id in BASELINES or model_id in CLASSIC_MODELS:
+        prompt_ms = None
+        if prompts is not None:
+            if self.prompt_encoder is None:
+                self.prompt_encoder = PromptEncoder()
+            prompt_started = perf_counter()
+            try:
+                embeddings = self.prompt_encoder.encode(prompts)
+            except ValueError as error:
+                raise RequestError(400, str(error)) from error
+            prompt_ms = round((perf_counter() - prompt_started) * 1000, 1)
+            detections, model_ms = board.detect(original, confidence, embeddings)
+            labels = prompts
+        elif model_id in BASELINES or model_id in CLASSIC_MODELS:
             detections, model_ms = board.detect(original, confidence)
             labels = board.labels
         else:
@@ -157,6 +172,7 @@ class Detector:
             "model_id": model_id,
             "precision": model.precision,
             "confidence": confidence,
+            **({"prompts": prompts, "prompt_encoding_ms": prompt_ms} if prompts is not None else {}),
             "image": {"width": width, "height": height},
             "inference_ms": round(model_ms, 1),
             "processing_ms": round((perf_counter() - started) * 1000, 1),
@@ -234,6 +250,11 @@ class Handler(BaseHTTPRequestHandler):
         data = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         self.reply(status, data.encode("utf-8"), "application/json; charset=utf-8")
 
+    def log_request(self, code="-", size="-"):
+        # Keep user prompts out of the access log.
+        self.log_message('"%s %s %s" %s %s', self.command, urlsplit(self.path).path,
+                         self.request_version, code, size)
+
     def do_GET(self):
         path = urlsplit(self.path).path
         if path in self.server.assets:
@@ -252,6 +273,8 @@ class Handler(BaseHTTPRequestHandler):
             for model_id in details:
                 if model_id not in CLASSIC_MODELS:
                     details[model_id]["prompts"] = self.server.detector.labels
+            if "yolo-world" in details:
+                details["yolo-world"]["custom_prompts"] = self.server.detector.custom_prompts
             self.json_reply(200, {
                 "status": "ready",
                 "device": "RDK X5 BPU",
@@ -283,8 +306,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def run_detection(self, query):
         try:
-            params = parse_qs(query, keep_blank_values=True, max_num_fields=3)
-            if set(params) - {"model", "confidence", "limit"} or any(len(v) != 1 for v in params.values()):
+            params = parse_qs(query, keep_blank_values=True, max_num_fields=4)
+            if set(params) - {"model", "confidence", "limit", "prompts"} or any(len(v) != 1 for v in params.values()):
                 raise ValueError
             detector = self.server.detector
             model_id = params.get("model", [detector.default_model])[0]
@@ -296,6 +319,16 @@ class Handler(BaseHTTPRequestHandler):
             raise RequestError(400, "模型、置信度或显示框数无效。") from error
         if not 0.001 <= confidence <= 1 or not 1 <= limit <= 300:
             raise RequestError(400, "模型、置信度或显示框数超出范围。")
+        prompts = None
+        if "prompts" in params:
+            if model_id != "yolo-world":
+                raise RequestError(400, "自定义提示词仅适用于 YOLO-World。")
+            if not self.server.detector.custom_prompts:
+                raise RequestError(503, "YOLO-World 文本编码器未安装。")
+            try:
+                prompts = parse_prompts(params["prompts"][0])
+            except ValueError as error:
+                raise RequestError(400, str(error)) from error
         content_type = self.headers.get_content_type()
         if content_type not in FORMATS:
             raise RequestError(415, "请上传 JPEG、PNG 或 WebP 原始图片。")
@@ -310,7 +343,7 @@ class Handler(BaseHTTPRequestHandler):
             raise RequestError(400, "图片上传不完整。")
         # Create and call the BPU runtime on the same worker, one request at a time.
         result = self.server.worker.submit(
-            self.server.detector.detect, model_id, confidence, limit, data, content_type
+            self.server.detector.detect, model_id, confidence, limit, data, content_type, prompts
         ).result()
         self.json_reply(200, result)
 

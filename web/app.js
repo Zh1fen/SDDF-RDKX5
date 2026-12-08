@@ -29,6 +29,8 @@ function updateModelSettings() {
   $("precision").textContent = precisionLabels[details.precision];
   $("vocabulary").textContent = details.vocabulary;
   $("prompt-details").hidden = !details.prompts;
+  $("custom-prompt-settings").hidden = !details.custom_prompts;
+  $("custom-prompts").disabled = !details.custom_prompts;
   $("prompts").textContent = details.prompts?.join("、") || "";
   $("confidence").value = thresholds.get(model) ?? (details.confidence * 100).toFixed(1);
 }
@@ -154,7 +156,7 @@ async function selectFile(file, name) {
 
 function showResult(data) {
   result = data;
-  $("result-model").textContent = data.model;
+  $("result-model").textContent = data.prompts ? data.model + " · 自定义词表" : data.model;
   $("result-model").hidden = false;
   const count = data.detections.length;
   $("count").textContent = count === data.total_detections ? String(count) : count + " / " + data.total_detections;
@@ -236,6 +238,9 @@ async function detect(compare = false) {
   const request = new AbortController();
   const limit = $("limit").value;
   const activeConfidence = $("confidence").value;
+  const customPrompts = !compare && modelDetails[active]?.custom_prompts
+    ? $("custom-prompts").value.trim()
+    : "";
   const runThresholds = new Map(thresholds);
   const entries = [];
   upload = request;
@@ -250,6 +255,7 @@ async function detect(compare = false) {
   try {
     for (const model of models) {
       const params = new URLSearchParams({model, limit});
+      if (customPrompts) params.set("prompts", customPrompts);
       const value = model === active ? activeConfidence : runThresholds.get(model);
       if (value !== undefined && value !== "") params.set("confidence", String(Number(value) / 100));
       try {

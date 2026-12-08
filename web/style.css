@@ -155,3 +155,11 @@ th:last-child, td:last-child { text-align: right; font-variant-numeric: tabular-
   .viewer { min-height: 260px; aspect-ratio: auto; }
   canvas { max-height: 62vh; }
 }
+
+.custom-prompt-settings { margin-top: 10px; display: grid; gap: 4px; }
+.custom-prompt-settings label { font-size: 13px; font-weight: 600; }
+.custom-prompt-settings textarea {
+  width: 100%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px;
+  resize: vertical; font: inherit; font-size: 13px; color: inherit;
+}
+.custom-prompt-settings small { color: var(--muted); font-size: 11px; }
