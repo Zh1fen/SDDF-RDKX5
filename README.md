@@ -12,7 +12,7 @@ bash recipes/sddf/build.sh s
 bash recipes/deploy_board.sh user@rdk-host s
 ```
 
-第一条检出固定版本的 SDDF 并构建 OpenExplorer 导出镜像。第二条自动准备已校验的权重与校准数据，生成 `build/sddf-s/output/sddf-s-sf-glu-bpu.bin`。第三条把板端运行代码和 BIN 复制到 RDK 用户家目录下的 `sddf-rdkx5/`。在 RDK 上进入这个目录，运行 `python3 web/server.py`，再按 [板端部署与 API](docs/rdk.md) 打开网页或验证接口。
+第一条拉取官方 OpenExplorer 镜像、检出固定版本的 SDDF，并把导出所需的 Python 依赖装到仓库的 `.export-env/`。第二条自动准备已校验的权重与校准数据，生成 `build/sddf-s/output/sddf-s-sf-glu-bpu.bin`。第三条把板端运行代码和 BIN 复制到 RDK 用户家目录下的 `sddf-rdkx5/`。在 RDK 上进入这个目录，运行 `python3 web/server.py`，再按 [板端部署与 API](docs/rdk.md) 打开网页或验证接口。
 
 首次安装 Docker、镜像下载失败、ModelScope 下载失败，以及 M/L 的构建方法，见 [WSL 2 与 Linux 编译指南](docs/build.md)。
 

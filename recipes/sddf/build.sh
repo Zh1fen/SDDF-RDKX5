@@ -7,16 +7,17 @@ case ${1:-s} in
   all) scales=(s m l) ;;
   *) echo "Usage: $0 [s|m|l|all]" >&2; exit 2 ;;
 esac
-image=${SDDF_EXPORT_IMAGE:-sddf-rdkx5-export:oe1.2.8}
-if ! docker image inspect "$image" >/dev/null || [[ ! -f repo/configs/sddf/sddf_yolov8_s_ovcod_d.py ]]; then
-  echo "Run bash recipes/prepare.sh to build the export image and fetch SDDF source." >&2
-  exit 1
-fi
-
+image=openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8
 mkdir -p build
 exec 9>build/.sddf.lock
 if ! flock -n 9; then
-  echo "Another build is using this checkout's shared calibration directory." >&2
+  echo "Another setup or build is using this checkout." >&2
+  exit 1
+fi
+if ! docker image inspect "$image" >/dev/null 2>&1 ||
+   [[ ! -f repo/configs/sddf/sddf_yolov8_s_ovcod_d.py || ! -f .export-env/pyvenv.cfg ]] ||
+   ! sha256sum --check --status .export-env/requirements.sha256 2>/dev/null; then
+  echo "Run bash recipes/prepare.sh to pull the official image and prepare the export environment." >&2
   exit 1
 fi
 
@@ -33,7 +34,7 @@ for scale in "${scales[@]}"; do
     -w /workspace -e SDDF_SCALE="$scale" -e SDDF_PRECISE=1 -e PYTHONPATH=/workspace/deploy \
     -e NO_ALBUMENTATIONS_UPDATE=1 -e HF_HUB_OFFLINE=1 \
     --entrypoint bash "$image" -euc '
-python=/opt/sddf-export/bin/python
+python=/workspace/.export-env/bin/python
 mkdir -p accelerated/projection accelerated/visual-head-convsum-precise accelerated/full-convsum-precise
 "$python" deploy/export_sddf.py
 "$python" accelerated/export_projection.py

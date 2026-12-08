@@ -4,12 +4,11 @@ SDDF、DOSOD、YOLO-World 使用 OVCOD-D 的 [87 个类别主提示词](../web/l
 
 ## 开发机准备
 
-先按 [编译指南](build.md) 准备 OpenExplorer 导出镜像和样本。若已编译过 SDDF，可直接使用已下载的资产。
+先按 [编译指南](build.md) 准备官方 OpenExplorer 镜像、导出依赖和样本。若已编译过 SDDF，可直接使用已下载的资产。
 
 ```bash
 bash recipes/prepare.sh
 bash recipes/fetch_assets.sh s
-image=${SDDF_EXPORT_IMAGE:-sddf-rdkx5-export:oe1.2.8}
 mkdir -p ovcod-baselines/clip
 cp downloads/clip-tokenizer/* ovcod-baselines/clip/
 curl -fL --retry 3 -o ovcod-baselines/clip/pytorch_model.bin \
@@ -29,9 +28,11 @@ curl -fL --retry 3 -o "ovcod-baselines/weights/dosod_mlp3x_$scale.pth" \
   "https://www.modelscope.cn/models/D-Robotics/DOSOD/resolve/master/dosod_mlp3x_$scale.pth"
 docker run --rm --network none -v "$PWD:/workspace" -w /workspace \
   --user "$(id -u):$(id -g)" -e HOME=/tmp -e HF_HUB_OFFLINE=1 \
-  --entrypoint /opt/sddf-export/bin/python "$image" ovcod-baselines/export_dosod.py "$scale"
+  --entrypoint /workspace/.export-env/bin/python \
+  openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8 ovcod-baselines/export_dosod.py "$scale"
 docker run --rm --network none --shm-size=2g -v "$PWD:/workspace" -w /workspace/ovcod-baselines \
-  --entrypoint hb_mapper "$image" makertbin -c "mapper-$scale.yaml" --model-type onnx
+  --entrypoint hb_mapper openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8 \
+  makertbin -c "mapper-$scale.yaml" --model-type onnx
 scp "ovcod-baselines/compiled-$scale/dosod-$scale-ovcod87-int8.bin" user@rdk-host:~/sddf-rdkx5/models/
 ```
 
@@ -47,7 +48,8 @@ scp "user@rdk-host:$example/offline_vocabulary_embeddings.json" \
   ovcod-baselines/yolo-world-official-embeddings.json
 docker run --rm --network none -v "$PWD:/workspace" -w /workspace \
   --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  --entrypoint /opt/sddf-export/bin/python "$image" ovcod-baselines/encode_yolo_world.py
+  --entrypoint /workspace/.export-env/bin/python \
+  openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8 ovcod-baselines/encode_yolo_world.py
 scp web/yolo-world-ovcod87-embeddings.json user@rdk-host:~/sddf-rdkx5/web/
 ```
 
@@ -60,7 +62,8 @@ scp web/yolo-world-ovcod87-embeddings.json user@rdk-host:~/sddf-rdkx5/web/
 ```bash
 docker run --rm --network none -v "$PWD:/workspace" -w /workspace \
   --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  --entrypoint /opt/sddf-export/bin/python "$image" \
+  --entrypoint /workspace/.export-env/bin/python \
+  openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8 \
   ovcod-baselines/export_text_encoder.py ovcod-baselines/text-runtime
 ssh user@rdk-host 'mkdir -p ~/sddf-rdkx5/web/text-encoder'
 scp ovcod-baselines/text-runtime/{clip-text.onnx,tokenizer.json} \

@@ -1,6 +1,11 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+--find-links https://download.openmmlab.com/mmcv/dist/cpu/torch2.1/index.html
+--only-binary=mmcv
+
 albumentations==1.4.18
 albucore==0.0.17
 lvis==0.5.3
+mmcv==2.1.0
 mmdet==3.3.0
 mmengine==0.10.3
 mmyolo==0.6.0
@@ -11,4 +16,6 @@ opencv-python-headless==4.9.0.80
 opencv-python==4.9.0.80
 PyYAML==6.0.4
 timm==0.6.13
+torch==2.1.2+cpu
+torchvision==0.16.2+cpu
 transformers==4.36.2

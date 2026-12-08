@@ -25,9 +25,9 @@ docker info
 
 在 WSL 中如果 `systemctl` 提示 PID 1 不是 systemd，按微软文档在 Ubuntu 的 `/etc/wsl.conf` 设置 `[boot]` 下的 `systemd=true`，从 Windows PowerShell 运行 `wsl --shutdown`，再进入 Ubuntu。使用官方 Docker Engine 软件源的步骤也可直接参考 Docker 的安装文档。[微软 WSL systemd 文档](https://learn.microsoft.com/windows/wsl/systemd) · [Docker Engine Ubuntu 安装](https://docs.docker.com/engine/install/ubuntu/)
 
-## 2. 构建导出镜像
+## 2. 拉取官方镜像并准备导出环境
 
-进入本仓库根目录运行。脚本在 `repo/` 检出验证过的 SDDF commit，并用 [Dockerfile](../recipes/docker/Dockerfile) 构建 `sddf-rdkx5-export:oe1.2.8`。Torch CPU、TorchVision、MMCV 以及 ONNX 等依赖都在镜像内安装。再次执行会复用 Docker 构建缓存。
+进入本仓库根目录运行。脚本直接使用官方镜像 `openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8`。镜像自带 `hb_mapper` 和编译依赖。`repo/` 保存固定版本的 SDDF 源码，`.export-env/` 保存导出 ONNX 所需的 Torch、MMCV 等 Python 依赖。这个虚拟环境在官方容器里创建，并挂载给后续导出步骤。重复运行会复用官方镜像、源码和虚拟环境。
 
 ```bash
 bash recipes/prepare.sh
@@ -43,7 +43,7 @@ docker image inspect openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8
 bash recipes/prepare.sh
 ```
 
-初次准备访问 GitHub、PyTorch wheel 源、OpenMMLab wheel 源和 PyPI。若宿主已配置本地代理且容器无法访问，可在 Linux Docker Engine 上尝试 `SDDF_DOCKER_BUILD_NETWORK=host bash recipes/prepare.sh`，或者为 Docker 构建配置代理。已有对应版本的镜像源时，可按需设置 `SDDF_PYTORCH_INDEX_URL` 和 `SDDF_MMCV_WHEEL_LINKS`。镜像源应提供 Dockerfile 中固定的 CPU wheel 版本。第二步生成的镜像可以通过 `docker save` / `docker load` 在 x86-64 开发机之间迁移。[Docker 构建代理文档](https://docs.docker.com/engine/cli/proxy/)
+初次准备需要访问 GitHub、PyPI、PyTorch 和 OpenMMLab 的下载源。如果容器需要代理，在开发机按 Docker 文档配置容器代理后重试。预先下载好的依赖 wheel 可放进 `downloads/wheels/`，脚本会使用这些文件安装对应的包。依赖与下载源见 [requirements-export.txt](../recipes/requirements-export.txt)。[Docker 容器代理配置](https://docs.docker.com/engine/cli/proxy/)
 
 ## 3. 下载资产并编译
 
@@ -53,7 +53,7 @@ bash recipes/sddf/build.sh s
 bash recipes/sddf/build.sh all
 ```
 
-构建自动从 ModelScope 补齐所选尺寸的 checkpoint、OVCOD-D 标注和 CLIP tokenizer，并用 [发布资产校验表](../recipes/assets.sha256) 校验。SDDF checkpoint 自带 CLIP 权重。脚本按固定抽样表下载 48 张训练图用于校准和 24 张测试图用于验证。已有文件会先校验再复用。模型加载依赖 PyTorch 2.1.2，使用上游发布并通过校验的权重。
+构建自动从 ModelScope 补齐所选尺寸的 checkpoint、OVCOD-D 标注和 CLIP tokenizer，并用 [发布资产校验表](../recipes/assets.sha256) 校验。SDDF checkpoint 自带 CLIP 权重。脚本按固定抽样表下载 48 张训练图用于校准和 24 张测试图用于验证。已有文件会先校验再复用。ONNX 导出使用 PyTorch 2.1.2 和通过校验的上游权重，量化编译使用镜像自带的 Python 环境。
 
 样本默认通过 HTTP Range 从 ZIP 中按需下载。如果网络或代理无法传输 Range，可以把 [官方图像归档](https://www.modelscope.cn/datasets/yifengzhan/OVCOD-D/resolve/master/images) 保存为本地文件，再运行下面的命令。
 
