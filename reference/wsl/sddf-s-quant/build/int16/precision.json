@@ -1,0 +1,12 @@
+{
+  "profile": "int16",
+  "compile_log": "sddf-s-quant/build/int16/compile.log",
+  "bpu_node_dtype_counts": {
+    "int8": 58,
+    "int16": 311
+  },
+  "bpu_conv_dtype_counts": {
+    "int16": 88,
+    "int8": 5
+  }
+}

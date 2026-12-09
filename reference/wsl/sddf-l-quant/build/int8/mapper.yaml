@@ -1,0 +1,22 @@
+model_parameters:
+  onnx_model: /workspace/sddf-l-quant/export/accelerated/full-convsum-precise/sddf-l-full.onnx
+  march: bayes-e
+  layer_out_dump: false
+  working_dir: output
+  output_model_file_prefix: sddf-l-full
+input_parameters:
+  input_name: images
+  input_type_rt: nv12
+  input_type_train: rgb
+  input_layout_train: NCHW
+  norm_type: data_scale
+  scale_value: 0.003921568627451
+calibration_parameters:
+  cal_data_dir: /workspace/cal/rgb
+  cal_data_type: float32
+  calibration_type: default
+compiler_parameters:
+  jobs: 2
+  compile_mode: latency
+  debug: true
+  optimize_level: O2

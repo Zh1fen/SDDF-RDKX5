@@ -1,0 +1,12 @@
+{
+  "profile": "mixed",
+  "compile_log": "sddf-l-quant/build/mixed/compile.log",
+  "bpu_node_dtype_counts": {
+    "int8": 356,
+    "int16": 93
+  },
+  "bpu_conv_dtype_counts": {
+    "int8": 112,
+    "int16": 21
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "profile": "mixed",
+  "compile_log": "accelerated/full-convsum-precise/compile.log",
+  "bpu_node_dtype_counts": {
+    "int8": 244,
+    "int16": 93
+  },
+  "bpu_conv_dtype_counts": {
+    "int8": 72,
+    "int16": 21
+  }
+}

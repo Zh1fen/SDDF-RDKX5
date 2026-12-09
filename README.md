@@ -103,6 +103,8 @@ curl -fsS http://127.0.0.1:8765/api/health
 
 ## 更多用法
 
+开发时的板端评测脚本、FP32 基线、三种精度的配置与压测脚本见[原始实现及校验清单](reference/README.md)。
+
 - 如需**通过 API 检测、测 FPS 或配置常驻服务**，见 [RDK 部署与验证](docs/rdk.md)。测速脚本用同一张图测 1 和 8 个 worker 的板端吞吐量。
 - 如需与 **DOSOD、YOLO-World 或常规 YOLO** 比较，见 [对比模型配置](docs/baselines.md)。DOSOD 和 YOLO-World 可以使用同一套 OVCOD-D 87 类提示词。配置文本编码器后，YOLO-World 还支持输入自定义类别。
 

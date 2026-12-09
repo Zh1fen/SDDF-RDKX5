@@ -1,0 +1,216 @@
+model_parameters:
+  onnx_model: /workspace/sddf-m-quant/export/accelerated/full-convsum-precise/sddf-m-full.onnx
+  march: bayes-e
+  layer_out_dump: false
+  working_dir: output
+  output_model_file_prefix: sddf-m-full
+  node_info:
+    local_square_8:
+      OutputType: int16
+    local_inverse_norm_8:
+      OutputType: int16
+    local_square_norm_8:
+      OutputType: int16
+    local_clamped_norm_8:
+      OutputType: int16
+    local_norm_8:
+      OutputType: int16
+    local_normalized_8:
+      OutputType: int16
+    global_square_8:
+      OutputType: int16
+    global_inverse_norm_8:
+      OutputType: int16
+    global_square_norm_8:
+      OutputType: int16
+    global_clamped_norm_8:
+      OutputType: int16
+    global_norm_8:
+      OutputType: int16
+    global_normalized_8:
+      OutputType: int16
+    prototype_length_8:
+      OutputType: int16
+    fused_cosine_8:
+      OutputType: int16
+    similarity_8:
+      OutputType: int16
+    global_sim_8:
+      OutputType: int16
+    centered_8:
+      OutputType: int16
+    exp_attention_8:
+      OutputType: int16
+    gram_projection_8:
+      OutputType: int16
+    weighted_gram_8:
+      OutputType: int16
+    weighted_cos_8:
+      OutputType: int16
+    norm_sum_8:
+      OutputType: int16
+    numerator_sum_8:
+      OutputType: int16
+    norm_floor_8:
+      OutputType: int16
+    norm_inverse_8:
+      OutputType: int16
+    classification_scaled_8:
+      OutputType: int16
+    logits_8:
+      OutputType: int16
+    local_square_16:
+      OutputType: int16
+    local_inverse_norm_16:
+      OutputType: int16
+    local_square_norm_16:
+      OutputType: int16
+    local_clamped_norm_16:
+      OutputType: int16
+    local_norm_16:
+      OutputType: int16
+    local_normalized_16:
+      OutputType: int16
+    global_square_16:
+      OutputType: int16
+    global_inverse_norm_16:
+      OutputType: int16
+    global_square_norm_16:
+      OutputType: int16
+    global_clamped_norm_16:
+      OutputType: int16
+    global_norm_16:
+      OutputType: int16
+    global_normalized_16:
+      OutputType: int16
+    prototype_length_16:
+      OutputType: int16
+    fused_cosine_16:
+      OutputType: int16
+    similarity_16:
+      OutputType: int16
+    global_sim_16:
+      OutputType: int16
+    centered_16:
+      OutputType: int16
+    exp_attention_16:
+      OutputType: int16
+    gram_projection_16:
+      OutputType: int16
+    weighted_gram_16:
+      OutputType: int16
+    weighted_cos_16:
+      OutputType: int16
+    norm_sum_16:
+      OutputType: int16
+    numerator_sum_16:
+      OutputType: int16
+    norm_floor_16:
+      OutputType: int16
+    norm_inverse_16:
+      OutputType: int16
+    classification_scaled_16:
+      OutputType: int16
+    logits_16:
+      OutputType: int16
+    local_square_32:
+      OutputType: int16
+    local_inverse_norm_32:
+      OutputType: int16
+    local_square_norm_32:
+      OutputType: int16
+    local_clamped_norm_32:
+      OutputType: int16
+    local_norm_32:
+      OutputType: int16
+    local_normalized_32:
+      OutputType: int16
+    global_square_32:
+      OutputType: int16
+    global_inverse_norm_32:
+      OutputType: int16
+    global_square_norm_32:
+      OutputType: int16
+    global_clamped_norm_32:
+      OutputType: int16
+    global_norm_32:
+      OutputType: int16
+    global_normalized_32:
+      OutputType: int16
+    prototype_length_32:
+      OutputType: int16
+    fused_cosine_32:
+      OutputType: int16
+    similarity_32:
+      OutputType: int16
+    global_sim_32:
+      OutputType: int16
+    centered_32:
+      OutputType: int16
+    exp_attention_32:
+      OutputType: int16
+    gram_projection_32:
+      OutputType: int16
+    weighted_gram_32:
+      OutputType: int16
+    weighted_cos_32:
+      OutputType: int16
+    norm_sum_32:
+      OutputType: int16
+    numerator_sum_32:
+      OutputType: int16
+    norm_floor_32:
+      OutputType: int16
+    norm_inverse_32:
+      OutputType: int16
+    classification_scaled_32:
+      OutputType: int16
+    logits_32:
+      OutputType: int16
+    sf_class_peak_8:
+      OutputType: int16
+    sf_selected_row_8:
+      OutputType: int16
+    sf_saliency_nhwc_8:
+      OutputType: int16
+    sf_decay_nhwc_8:
+      OutputType: int16
+    sf_gate_8:
+      OutputType: int16
+    sf_class_peak_16:
+      OutputType: int16
+    sf_selected_row_16:
+      OutputType: int16
+    sf_saliency_nhwc_16:
+      OutputType: int16
+    sf_decay_nhwc_16:
+      OutputType: int16
+    sf_gate_16:
+      OutputType: int16
+    sf_class_peak_32:
+      OutputType: int16
+    sf_selected_row_32:
+      OutputType: int16
+    sf_saliency_nhwc_32:
+      OutputType: int16
+    sf_decay_nhwc_32:
+      OutputType: int16
+    sf_gate_32:
+      OutputType: int16
+input_parameters:
+  input_name: images
+  input_type_rt: nv12
+  input_type_train: rgb
+  input_layout_train: NCHW
+  norm_type: data_scale
+  scale_value: 0.003921568627451
+calibration_parameters:
+  cal_data_dir: /workspace/cal/rgb
+  cal_data_type: float32
+  calibration_type: default
+  optimization: set_Conv_input_int16;set_Conv_output_int16
+compiler_parameters:
+  jobs: 2
+  compile_mode: latency
+  debug: true
+  optimize_level: O2
