@@ -2,3 +2,5 @@
 *.py text eol=lf
 *.yaml text eol=lf
 *.sha256 text eol=lf
+reference/rdk/** -text
+reference/wsl/** -text
