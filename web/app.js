@@ -5,7 +5,7 @@ const form = $("detect-form");
 const input = $("file");
 const runButton = $("run");
 const compareButton = $("compare");
-const precisionLabels = {mixed: "混合精度", int8: "INT8", official: "官方量化"};
+const precisionLabels = {mixed: "混合精度", int8: "INT8", int16: "INT16 优先", official: "官方量化"};
 const viewer = $("viewer");
 const canvas = $("canvas");
 const context = canvas.getContext("2d");
@@ -23,7 +23,8 @@ const thresholds = new Map();
 
 function updateModelSettings() {
   const model = form.elements.model.value;
-  if (/^(dosod-)?[sml]$/.test(model)) compareScale = model.slice(-1);
+  const size = model.match(/^(?:dosod-)?([sml])(?:-int(?:8|16))?$/);
+  if (size) compareScale = size[1];
   const details = modelDetails[model];
   if (!details) return;
   $("precision").textContent = precisionLabels[details.precision];
@@ -225,7 +226,8 @@ function showComparison(entries, active) {
 function comparisonModels() {
   const available = Object.keys(modelDetails);
   const yoloModels = available.filter(model => model.startsWith("yolo"));
-  const group = [compareScale, "dosod-" + compareScale, ...yoloModels]
+  const group = [compareScale, compareScale + "-int8", compareScale + "-int16",
+    "dosod-" + compareScale, ...yoloModels]
     .filter(model => modelDetails[model]);
   return group.length >= 2 ? group : available;
 }

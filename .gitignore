@@ -26,8 +26,11 @@ __pycache__/
 /ovcod-baselines/calibration/
 /ovcod-baselines/yolo-world-official-embeddings.json
 /web/yolo-world-ovcod87-embeddings.json
-/web/sample.jpg
-/web/samples/
+/web/samples/*
+!/web/samples/butterfly.jpg
+!/web/samples/cat.jpg
+!/web/samples/lizard.jpg
+!/web/samples/seahorse.jpg
 /web/text-encoder/
 *.bin
 *.onnx

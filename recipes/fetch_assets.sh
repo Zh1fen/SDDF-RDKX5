@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scale=${1:-s}
-case "$scale" in s|m|l) ;; *) echo "Usage: $0 [s|m|l]" >&2; exit 2 ;; esac
+case "$scale" in s|m|l|test-annotations) ;; *) echo "Usage: $0 [s|m|l|test-annotations]" >&2; exit 2 ;; esac
 
 download() {
   local url=$1 output=$2 expected temporary
@@ -29,6 +29,10 @@ download() {
 dataset=https://www.modelscope.cn/datasets/yifengzhan/OVCOD-D/resolve/master
 model=https://www.modelscope.cn/models/yifengzhan/SDDF/resolve/master
 clip=https://www.modelscope.cn/models/openai-mirror/clip-vit-base-patch32/resolve/master
+if [[ $scale == test-annotations ]]; then
+  download "$dataset/annotations/test.json" downloads/ovcod/annotations/test.json
+  exit
+fi
 for path in annotations/train.json annotations/test.json texts/generated_class_texts_id.json; do
   download "$dataset/$path" "downloads/ovcod/$path"
 done

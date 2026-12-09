@@ -44,6 +44,12 @@ MODELS = {
                ROOT / "models/sddf-m-sf-glu-bpu.bin"),
     "l": Model("SDDF-L", "mixed", "OVCOD-D · 87 类",
                ROOT / "models/sddf-l-sf-glu-bpu.bin"),
+    **{
+        f"{scale}-{profile}": Model(f"SDDF-{scale.upper()} {profile.upper()}", profile,
+                                   "OVCOD-D · 87 类", ROOT / f"models/sddf-{scale}-{profile}.bin")
+        for profile in ("int8", "int16")
+        for scale in ("s", "m", "l")
+    },
     "yolo-world": Model("YOLO-World", "official", "OVCOD-D · 87 类 · 3 次运行",
                         BASELINES["yolo-world"].model),
     **{

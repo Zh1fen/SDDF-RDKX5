@@ -1,6 +1,6 @@
 # 在 RDK X5 上运行图片检测
 
-先在开发机按 [编译流程](build.md) 生成 BIN。下面三条命令分别在开发机、RDK 和开发机执行，把 `user@rdk-host` 换成板子的 SSH 地址。
+使用发布包中的九个 BIN 时，运行 `bash recipes/deploy_board.sh user@rdk-host all`，再在 RDK 上启动下文的服务。需要自行生成 BIN 时，按 [编译流程](build.md) 操作。下面三条命令分别在开发机、RDK 和开发机执行，把 `user@rdk-host` 换成板子的 SSH 地址。
 
 ```bash
 # 开发机，在仓库根目录

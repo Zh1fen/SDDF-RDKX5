@@ -2,6 +2,18 @@
 
 把 **SDDF-S / M / L** 编译成 RDK X5 可运行的混合精度 BIN，在板上用网页或 HTTP API 检测图片。训练代码和原始权重见 [SDDF 上游项目](https://github.com/Zh1fen/SDDF)。
 
+## 直接用发布包在 RDK X5 推理
+
+发布 ZIP 的 `models/` 附带 SDDF-S/M/L 各三档 BIN，共九个文件。板上选择混合精度、INT8 或 INT16 优先均可。把 `user@rdk-host` 换成板子的 SSH 地址，在解压后的开发机目录执行：
+
+```bash
+sha256sum -c models/SHA256SUMS
+bash recipes/deploy_board.sh user@rdk-host all
+ssh user@rdk-host 'cd ~/sddf-rdkx5 && python3 web/server.py'
+```
+
+在另一个终端运行 `ssh -N -L 8765:127.0.0.1:8765 user@rdk-host`，然后打开 [检测网页](http://127.0.0.1:8765/)。可以点猫头鹰、蝴蝶、猫、蜥蜴和海马五张 OVCOD-D 伪装检测示例，也可以上传自己的图片。直接使用发布 BIN 时，开发机只需 SSH/SCP 和 Bash，RDK 需有 RDK OS 的系统 Python 与 BPU 运行时。[模型清单、输入要求及样例来源](docs/release.md)
+
 ## RDK X5 量化部署实测
 
 下表是本仓库默认混合精度配方的实测结果。S、M、L 共用 48 张校准图，校准分位数为 99.995%。
@@ -9,7 +21,7 @@
 | 模型 | FP32 AP（.pth） | 混合精度 AP | Δ AP（点） | 1 worker FPS | 8 workers FPS | BIN (MiB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | SDDF-S | 48.64 | 46.21 | -2.43 | 21.63 | 23.05 | 15.20 |
-| SDDF-M | 54.61 | 50.76 | -3.85 | 15.31 | 16.00 | 29.45 |
+| SDDF-M | 54.61 | 50.76 | -3.85 | 15.31 | 16.01 | 29.45 |
 | SDDF-L | 57.33 | 56.25 | -1.07 | 10.58 | 10.91 | 46.76 |
 
 - **精度**在 OVCOD-D 全量测试集的 4,354 张图、87 个类别上使用 LVIS bbox AP 评估。FP32 基线由原始 `.pth` 在 PyTorch 中运行。Δ AP 以未四舍五入的数值计算。
@@ -108,4 +120,4 @@ curl -fsS http://127.0.0.1:8765/api/health
 - 如需**通过 API 检测、测 FPS 或配置常驻服务**，见 [RDK 部署与验证](docs/rdk.md)。测速脚本用同一张图测 1 和 8 个 worker 的板端吞吐量。
 - 如需与 **DOSOD、YOLO-World 或常规 YOLO** 比较，见 [对比模型配置](docs/baselines.md)。DOSOD 和 YOLO-World 可以使用同一套 OVCOD-D 87 类提示词。配置文本编码器后，YOLO-World 还支持输入自定义类别。
 
-模型权重、ONNX/BIN、数据集图片和厂商工具链通过对应的脚本或发布渠道获取。仓库代码沿用 SDDF 的 [GPL-3.0 许可证](LICENSE)，外部资源适用各自的许可。
+原始权重、全量数据集图片和厂商工具链通过对应的脚本或发布渠道获取。仓库代码沿用 SDDF 的 [GPL-3.0 许可证](LICENSE)，外部资源适用各自的许可。

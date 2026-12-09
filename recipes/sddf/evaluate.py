@@ -39,7 +39,7 @@ def prepare(archive):
         if line.split()[1] == str(ANNOTATIONS)
     )
     if not ANNOTATIONS.is_file() or sha256(ANNOTATIONS) != expected:
-        raise ValueError(f"Missing or invalid {ANNOTATIONS}. Build the model first.")
+        raise ValueError(f"Missing or invalid {ANNOTATIONS}. Run bash recipes/fetch_assets.sh test-annotations.")
     paths = [IMAGES / row["file_name"] for row in test_images(ANNOTATIONS)]
     missing = [path for path in paths if not path.is_file() or not path.stat().st_size]
     if not missing:

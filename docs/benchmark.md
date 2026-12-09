@@ -6,7 +6,13 @@
 bash recipes/sddf/evaluate.sh user@rdk-host s
 ```
 
-最后一个参数可用 `s`、`m` 或 `l`。脚本把当前编译出的 BIN 和评测文件传到 RDK 的 `~/sddf-rdkx5-eval/`。板端用系统 Python 和 `hrt_model_exec` 做推理与测速。开发机用编译时已准备好的官方 OpenExplorer 镜像和 LVIS 0.5.3 评分。评测直接使用 BIN，可以在启动网页服务前运行。
+尺寸参数可用 `s`、`m` 或 `l`。使用发布包时可在 `bash recipes/prepare.sh` 准备评分环境后直接测现成的 BIN。脚本默认优先使用本地编译的同尺寸 BIN，其次使用发布包里的混合精度 BIN。也可以显式指定同尺寸的量化文件。
+
+```bash
+bash recipes/sddf/evaluate.sh user@rdk-host s models/sddf-s-int8.bin
+```
+
+脚本把当前编译出的 BIN 和评测文件传到 RDK 的 `~/sddf-rdkx5-eval/`。板端用系统 Python 和 `hrt_model_exec` 做推理与测速。开发机用编译时已准备好的官方 OpenExplorer 镜像和 LVIS 0.5.3 评分。评测直接使用 BIN，可以在启动网页服务前运行。
 
 已经编译好三个尺寸时，可以按顺序测完。
 
@@ -19,7 +25,7 @@ bash recipes/sddf/evaluate.sh user@rdk-host l
 ## 数据准备和依赖
 
 - 开发机和 RDK 都需要 `rsync`。Ubuntu 或 RDK OS 上缺少时，可以运行 `sudo apt install -y rsync`。RDK 还需能运行 `hrt_model_exec`，并在系统 Python 中导入 `cv2` 和 `hbm_runtime`。
-- 首次评测需要完整的 OVCOD-D 测试集。脚本复用编译时校验过的测试标注。有缺失的测试图时，脚本自动下载 [ModelScope 图像 ZIP](https://www.modelscope.cn/datasets/yifengzhan/OVCOD-D/resolve/master/images) 到 `downloads/ovcod-images.zip`，只解包所需的 4,354 张测试图。ZIP 约 2.3 GB，解包后的测试图约 1 GB。RDK 缓存测试图，后续评测只同步新增或发生变化的文件。
+- 首次评测需要完整的 OVCOD-D 测试集。脚本从 ModelScope 下载并校验测试标注，也会复用已有的有效标注。有缺失的测试图时，脚本自动下载 [ModelScope 图像 ZIP](https://www.modelscope.cn/datasets/yifengzhan/OVCOD-D/resolve/master/images) 到 `downloads/ovcod-images.zip`，只解包所需的 4,354 张测试图。ZIP 约 2.3 GB，解包后的测试图约 1 GB。RDK 缓存测试图，后续评测只同步新增或发生变化的文件。
 - 已有官方 ZIP 时可以直接复用。脚本也会复用已放入 `downloads/ovcod/images/test/` 的完整测试集。
 
 ```bash

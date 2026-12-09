@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-if (( $# != 2 )) || [[ $1 == -* ]]; then
-  echo "Usage: $0 USER@RDK {s|m|l}" >&2
+if (( $# < 2 || $# > 3 )) || [[ $1 == -* ]]; then
+  echo "Usage: $0 USER@RDK {s|m|l} [BIN]" >&2
   exit 2
 fi
 board=$1
@@ -11,6 +11,10 @@ scale=$2
 case "$scale" in s|m|l) ;; *) echo "Invalid model size: $scale" >&2; exit 2 ;; esac
 
 bin="build/sddf-$scale/output/sddf-$scale-sf-glu-bpu.bin"
+if [[ ! -s "$bin" ]]; then
+  bin="models/sddf-$scale-sf-glu-bpu.bin"
+fi
+bin=${3:-$bin}
 image=openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8
 if [[ ! -s "$bin" ]]; then
   echo "Run bash recipes/sddf/build.sh $scale to generate $bin." >&2
@@ -36,8 +40,10 @@ archive_args=()
 if [[ -n ${SDDF_IMAGES_ZIP:-} ]]; then
   archive_args=(--archive "$SDDF_IMAGES_ZIP")
 fi
+mkdir -p downloads/ovcod
 (
   flock 9
+  bash recipes/fetch_assets.sh test-annotations
   python3 recipes/sddf/evaluate.py prepare "${archive_args[@]}"
 ) 9>downloads/ovcod/.evaluation.lock
 
