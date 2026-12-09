@@ -50,6 +50,16 @@ bash recipes/sddf/build.sh all
 
 编译成功后会打印 `BIN:` 和路径。每个尺寸的构建目录还保留用于编译的 ONNX、`build.log` 和 `artifacts.sha256`。
 
+### 编译后测全量 AP 和 FPS
+
+在开发机运行下面的命令。把 `user@rdk-host` 换成板子的 SSH 地址，最后一个参数填已编译的尺寸 `s`、`m` 或 `l`。
+
+```bash
+bash recipes/sddf/evaluate.sh user@rdk-host s
+```
+
+脚本准备全量 OVCOD-D 测试图，把 BIN 发到 RDK 跑检测和 1/8 worker 测速，再回收预测并在开发机计算 AP。结果写入 `results/evaluation/<尺寸>/run-*/metrics.json`。首次评测的数据准备和单独测速见 [评测指南](docs/benchmark.md)。
+
 ## 2. 从开发机部署到 RDK
 
 把 `user@rdk-host` 替换为你的 RDK 用户名和 IP 地址。在开发机的仓库根目录运行部署脚本，最后一个参数填已编译的尺寸 `s`、`m` 或 `l`。下面以 SDDF-M 为例。

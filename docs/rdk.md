@@ -37,7 +37,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \
 bash recipes/benchmark_board.sh models/sddf-s-sf-glu-bpu.bin photo.jpg results/speed-s
 ```
 
-脚本用与部署代码相同的预处理生成 640×640 NV12，分别用 `hrt_model_exec perf` 的 1 和 8 个 worker 跑 200 帧，记录 FPS、平均延迟和输入哈希。对比包含预处理、解码和 NMS 的耗时，可看下方的 API `processing_ms`。在已有完整仓库和样本目录的板子上，还可运行 `PYTHONPATH=deploy python3 accelerated/run_sparse.py --limit 24`，输出逐图耗时到 `results/x5-full-rerun.json`。24 张测试样本用于部署验证；全量 AP 需要完整 OVCOD-D 测试集和 LVIS 指标计算。
+脚本用与部署代码相同的预处理生成 640×640 NV12，分别用 `hrt_model_exec perf` 的 1 和 8 个 worker 跑 200 帧，记录 FPS、平均延迟和输入哈希。对比包含预处理、解码和 NMS 的耗时，可看下方的 API `processing_ms`。在已有完整仓库和样本目录的板子上，还可运行 `PYTHONPATH=deploy python3 accelerated/run_sparse.py --limit 24`，输出逐图耗时到 `results/x5-full-rerun.json`。24 张测试样本用于部署验证。要测完整 OVCOD-D 测试集的 AP 和 1/8 worker FPS，在开发机运行 `bash recipes/sddf/evaluate.sh user@rdk-host s`。详见 [评测指南](benchmark.md)。
 
 ## HTTP API
 
