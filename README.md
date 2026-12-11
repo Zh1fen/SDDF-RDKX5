@@ -2,6 +2,8 @@
 
 把 **SDDF-S / M / L** 编译成 RDK X5 可运行的混合精度 BIN，在板上用网页或 HTTP API 检测图片。训练代码和原始权重见 [SDDF 上游项目](https://github.com/Zh1fen/SDDF)。
 
+[下载预编译 BIN 和部署代码](https://github.com/Zh1fen/SDDF-RDKX5/releases/latest/download/sddf-rdkx5-release.zip)
+
 ## 直接用发布包在 RDK X5 推理
 
 发布 ZIP 的 `models/` 附带 SDDF-S/M/L 各三档 BIN，共九个文件。板上选择混合精度、INT8 或 INT16 优先均可。把 `user@rdk-host` 换成板子的 SSH 地址，在解压后的开发机目录执行：
