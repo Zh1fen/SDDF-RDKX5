@@ -1,12 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+usage() {
+  echo "Usage: $0 [s|m|l|all] [CHECKPOINT.pth]" >&2
+  exit 2
+}
 
+(( $# <= 2 )) || usage
 case ${1:-s} in
   s|m|l) scales=("${1:-s}") ;;
   all) scales=(s m l) ;;
-  *) echo "Usage: $0 [s|m|l|all]" >&2; exit 2 ;;
+  *) usage ;;
 esac
+
+checkpoint_options=()
+checkpoint=
+if (( $# == 2 )); then
+  [[ $1 != all ]] || usage
+  if [[ ! -f $2 || ! -r $2 || ! -s $2 ]]; then
+    echo "Expected a readable checkpoint file: $2" >&2
+    exit 2
+  fi
+  checkpoint=$(realpath -- "$2")
+  checkpoint_options=(-v "$checkpoint:/tmp/sddf-checkpoint.pth:ro"
+    -e SDDF_CHECKPOINT=/tmp/sddf-checkpoint.pth)
+fi
+
+cd "$(dirname "$0")/../.."
 image=openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8
 mkdir -p build
 exec 9>build/.sddf.lock
@@ -22,14 +41,14 @@ if ! docker image inspect "$image" >/dev/null 2>&1 ||
 fi
 
 for scale in "${scales[@]}"; do
-  bash recipes/fetch_assets.sh "$scale"
+  SDDF_CHECKPOINT="$checkpoint" bash recipes/fetch_assets.sh "$scale"
   output="build/sddf-$scale"
   mkdir -p "$output"
 
   docker_options=(--rm --pull=never --network none --shm-size=2g
     -v "$PWD:/workspace" -e OMP_NUM_THREADS=4 -e OPENBLAS_NUM_THREADS=2 -e MKL_NUM_THREADS=2)
   {
-  docker run "${docker_options[@]}" \
+  docker run "${docker_options[@]}" "${checkpoint_options[@]}" \
     --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 \
     -w /workspace -e SDDF_SCALE="$scale" -e SDDF_PRECISE=1 -e PYTHONPATH=/workspace/deploy \
     -e NO_ALBUMENTATIONS_UPDATE=1 -e HF_HUB_OFFLINE=1 \

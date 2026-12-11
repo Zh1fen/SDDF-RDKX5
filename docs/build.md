@@ -53,7 +53,13 @@ bash recipes/sddf/build.sh s
 bash recipes/sddf/build.sh all
 ```
 
-构建自动从 ModelScope 补齐所选尺寸的 checkpoint、OVCOD-D 标注和 CLIP tokenizer，并用 [发布资产校验表](../recipes/assets.sha256) 校验。SDDF checkpoint 自带 CLIP 权重。脚本按固定抽样表下载 48 张训练图用于校准和 24 张测试图用于验证。已有文件会先校验再复用。ONNX 导出使用 PyTorch 2.1.2 和通过校验的上游权重，量化编译使用镜像自带的 Python 环境。
+用自己的 SDDF checkpoint 时，传入与尺寸对应的 `.pth` 路径。
+
+```bash
+bash recipes/sddf/build.sh s ~/weights/my-sddf-s.pth
+```
+
+默认构建会从 ModelScope 下载所选尺寸的 checkpoint。构建还会补齐 OVCOD-D 标注和 CLIP tokenizer，并用 [发布资产校验表](../recipes/assets.sha256) 校验。SDDF checkpoint 自带 CLIP 权重。脚本按固定抽样表下载 48 张训练图用于校准和 24 张测试图用于验证。已有文件会先校验再复用。ONNX 导出使用 PyTorch 2.1.2 和通过校验的上游权重，量化编译使用镜像自带的 Python 环境。
 
 样本默认通过 HTTP Range 从 ZIP 中按需下载。如果网络或代理无法传输 Range，可以把 [官方图像归档](https://www.modelscope.cn/datasets/yifengzhan/OVCOD-D/resolve/master/images) 保存为本地文件，再运行下面的命令。
 

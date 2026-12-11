@@ -73,14 +73,15 @@ def load_model():
     with patch.object(CLIPTextModelWithProjection, "from_pretrained",
                       side_effect=lambda model_name, config: CLIPTextModelWithProjection(config)):
         model = registry.build(cfg.model)
-    checkpoint = torch.load(str(ROOT / f"downloads/sddf-{SCALE}.pth"), map_location="cpu", weights_only=False, mmap=True)
+    checkpoint_path = os.environ.get("SDDF_CHECKPOINT") or ROOT / f"downloads/sddf-{SCALE}.pth"
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False, mmap=True)
     state = checkpoint["state_dict"]
     incompatible = model.load_state_dict(state, strict=False)
     missing = [key for key in incompatible.missing_keys if not key.endswith(".position_ids")]
     extra = [key for key in incompatible.unexpected_keys if not key.endswith(".position_ids")]
     if missing or extra:
         raise RuntimeError(f"Checkpoint mismatch: missing={missing}, unexpected={extra}")
-    print(f"Loaded all {len(state)} released state entries; eval score threshold {model.bbox_head.test_cfg.score_thr}", flush=True)
+    print(f"Loaded {len(state)} state entries from {checkpoint_path}; eval score threshold {model.bbox_head.test_cfg.score_thr}", flush=True)
     del checkpoint, state
     model.eval()
     descriptions = DATA / "texts/generated_class_texts_id.json"

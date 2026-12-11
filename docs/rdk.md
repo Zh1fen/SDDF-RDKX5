@@ -1,27 +1,10 @@
-# 在 RDK X5 上运行图片检测
+# RDK X5 网页服务与 API
 
-使用发布包中的九个 BIN 时，运行 `bash recipes/deploy_board.sh user@rdk-host all`，再在 RDK 上启动下文的服务。需要自行生成 BIN 时，按 [编译流程](build.md) 操作。下面三条命令分别在开发机、RDK 和开发机执行，把 `user@rdk-host` 换成板子的 SSH 地址。
-
-```bash
-# 开发机，在仓库根目录
-bash recipes/deploy_board.sh user@rdk-host s
-
-# RDK 终端，在 RDK OS 自带的系统 Python 中运行
-cd ~/sddf-rdkx5
-python3 -c 'import hbm_runtime, cv2, numpy, PIL'
-python3 web/server.py
-
-# 开发机的另一个终端
-ssh -N -L 8765:127.0.0.1:8765 user@rdk-host
-```
-
-现在可以打开 [检测网页](http://127.0.0.1:8765/) 上传图片。局域网直接访问时，可给服务加 `--host 0.0.0.0 --allow 192.168.1.0/24`，把网段换成自己的网段。
-
-`deploy_board.sh` 默认部署到板端账号的 `~/sddf-rdkx5/`。第三个参数可指定家目录下的其他目录名。已有 BIN 时也可以手动把仓库源码复制到 RDK，再将 `sddf-s-sf-glu-bpu.bin` 放入 `models/`。服务启动时检查磁盘上的模型文件，SDDF-S 单独可用。M、L 也可用相同部署命令，分别指定 `m`、`l`。要添加 DOSOD 和 YOLO-World，见 [对比模型](baselines.md)。
+第一次上板，先按 [部署指南](deploy.md) 跑通网页。要从局域网直接访问，可以用 `--host 0.0.0.0 --allow 192.168.1.0/24` 启动服务，把示例网段换成自己的网段。部署目录可通过 `recipes/deploy_board.sh` 的第三个参数指定。
 
 ## 验证与性能测试
 
-服务启动后，在板端或通过前面的 SSH 转发运行。将 `photo.jpg` 换成与 Content-Type 对应的实际图片文件。
+服务启动后，在板端或通过 SSH 转发运行。将 `photo.jpg` 换成与 Content-Type 对应的实际图片文件。
 
 ```bash
 curl -fsS http://127.0.0.1:8765/api/health

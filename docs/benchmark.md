@@ -1,6 +1,6 @@
 # 评测编译后的 SDDF BIN
 
-在 **开发机的仓库根目录** 运行。先按 [编译指南](build.md) 生成对应尺寸的 BIN，再把 `user@rdk-host` 换成能从开发机登录的 RDK 账号和地址。
+在 **开发机的仓库根目录** 运行。可以使用发布包中的 BIN，也可以按 [编译指南](build.md) 生成一个。把 `user@rdk-host` 换成你的 RDK 用户名和 IP 地址。
 
 ```bash
 bash recipes/sddf/evaluate.sh user@rdk-host s
