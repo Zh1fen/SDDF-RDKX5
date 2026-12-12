@@ -1,5 +1,7 @@
 # 对比模型与词表
 
+[项目首页](../README.zh-CN.md) &nbsp; / &nbsp; [板端服务](rdk.md) · [评测](benchmark.md)
+
 SDDF、DOSOD、YOLO-World 使用 OVCOD-D 的 [87 个类别主提示词](../web/labels.json)，保留原始类别顺序。SDDF 另外使用其文本分支里的子描述。网页的「查看提示词」显示当前模型的主词表。
 
 ## 开发机准备
@@ -17,7 +19,7 @@ curl -fL --retry 3 -o ovcod-baselines/clip/pytorch_model.bin \
 
 ## DOSOD-S / M / L
 
-使用 [DOSOD 官方源码](https://github.com/D-Robotics-AI-Lab/DOSOD)和 [ModelScope 权重](https://www.modelscope.cn/models/D-Robotics/DOSOD)。将 `scale` 改为 `s`、`m` 或 `l`。
+使用 [DOSOD 官方源码](https://github.com/D-Robotics-AI-Lab/DOSOD) 和 [ModelScope 权重](https://www.modelscope.cn/models/D-Robotics/DOSOD)。将 `scale` 改为 `s`、`m` 或 `l`。
 
 ```bash
 git clone https://github.com/D-Robotics-AI-Lab/DOSOD.git ovcod-baselines/DOSOD

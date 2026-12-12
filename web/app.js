@@ -38,7 +38,7 @@ function updateModelSettings() {
 
 function setButtonsDisabled(disabled) {
   runButton.disabled = disabled || !modelDetails[form.elements.model.value];
-  compareButton.disabled = runButton.disabled || comparisonModels().length < 2;
+  compareButton.disabled = Boolean(selected?.video) || runButton.disabled || comparisonModels().length < 2;
 }
 
 function message(text, error = false) {
@@ -56,14 +56,19 @@ function inferredType(file) {
 function draw() {
   if (!selected) return;
   const image = selected.image;
-  const ratio = Math.min(1, 1500 / Math.max(image.naturalWidth, image.naturalHeight));
-  canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
-  canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
+  const ratio = Math.min(1, 1500 / Math.max(width, height));
+  canvas.width = Math.max(1, Math.round(width * ratio));
+  const frameHeight = Math.max(1, Math.round(height * ratio));
+  const header = selected.video ? Math.max(28, Math.round(canvas.width * 0.044)) : 0;
+  canvas.height = frameHeight + header;
+  context.translate(0, header);
+  context.drawImage(image, 0, 0, canvas.width, frameHeight);
   if (!result) return;
 
   const sx = canvas.width / result.image.width;
-  const sy = canvas.height / result.image.height;
+  const sy = frameHeight / result.image.height;
   const fontSize = Math.max(11, Math.round(Math.max(canvas.width, canvas.height) * 0.024));
   context.lineWidth = Math.max(2, fontSize * 0.12);
   context.font = "650 " + fontSize + "px system-ui, sans-serif";
@@ -77,7 +82,7 @@ function draw() {
     const color = colors[index % colors.length];
     context.strokeStyle = color;
     context.strokeRect(x, y, (x2 - x1) * sx, (y2 - y1) * sy);
-    if (!$("show-labels").checked) continue;
+    if (selected.video || !$("show-labels").checked) continue;
     const label = (index + 1) + "  " + item.label + "  " + formatScore(item.score);
     const labelWidth = Math.min(canvas.width, context.measureText(label).width + 13);
     const labelHeight = fontSize + 8;
@@ -87,6 +92,16 @@ function draw() {
     context.fillRect(labelX, labelY, labelWidth, labelHeight);
     context.fillStyle = "#132821";
     context.fillText(label, labelX + 6, labelY + labelHeight / 2, Math.max(1, labelWidth - 12));
+  }
+  if (selected.video) {
+    const title = result.model + "  ·  " + precisionLabels[result.precision];
+    context.fillStyle = "#101a18";
+    context.fillRect(0, -header, canvas.width, header);
+    context.font = "600 " + Math.round(header * 0.49) + "px system-ui, sans-serif";
+    context.fillStyle = "#dffc88";
+    context.fillText(title, 12, -header / 2, Math.max(1, canvas.width * 0.65 - 18));
+    context.textAlign = "right";
+    context.fillText(selected.fps + " FPS", canvas.width - 12, -header / 2, Math.max(1, canvas.width * 0.35 - 12));
   }
 }
 
@@ -107,14 +122,134 @@ function clearResults() {
   $("detection-rows").replaceChildren();
 }
 
+function releaseVideo() {
+  if (!selected?.video) return;
+  selected.video.pause();
+  URL.revokeObjectURL(selected.video.src);
+  selected.video.removeAttribute("src");
+  selected.video.load();
+}
+
+async function selectVideo(file, version) {
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  const url = URL.createObjectURL(file);
+  setButtonsDisabled(true);
+  try {
+    await new Promise((resolve, reject) => {
+      video.onloadeddata = resolve;
+      video.onerror = reject;
+      video.src = url;
+    });
+    if (selection !== version) return;
+    const scale = Math.min(1, 1500 / Math.max(video.videoWidth, video.videoHeight));
+    const image = document.createElement("canvas");
+    image.width = Math.max(1, Math.round(video.videoWidth * scale));
+    image.height = Math.max(1, Math.round(video.videoHeight * scale));
+    image.getContext("2d").drawImage(video, 0, 0, image.width, image.height);
+    releaseVideo();
+    selected = {video, image, file};
+    $("show-labels").parentElement.hidden = true;
+    clearResults();
+    $("comparison").hidden = true;
+    $("comparison-rows").replaceChildren();
+    $("file-name").textContent = file.name + " · " + video.videoWidth + " × " + video.videoHeight;
+    $("empty").hidden = true;
+    $("choose-again").hidden = false;
+    canvas.hidden = false;
+    draw();
+    message("视频已就绪。播放时按板端返回速度取帧，FPS 按模型推理耗时计算。");
+  } catch {
+    if (selection === version) message("视频无法解码，请试试 H.264 MP4 或 WebM。", true);
+  } finally {
+    if (selected?.video !== video) URL.revokeObjectURL(url);
+    if (selection === version) setButtonsDisabled(!selected);
+  }
+}
+
+async function detectVideo() {
+  const {video, image} = selected;
+  // Keep the last confirmed frame on screen until its successor has predictions.
+  const frame = image.cloneNode(false);
+  const model = form.elements.model.value;
+  const params = new URLSearchParams({
+    model, limit: $("limit").value, confidence: Number($("confidence").value) / 100
+  });
+  if (modelDetails[model]?.custom_prompts && $("custom-prompts").value.trim()) {
+    params.set("prompts", $("custom-prompts").value.trim());
+  }
+  const request = new AbortController();
+  upload = request;
+  const times = [];
+  clearResults();
+  runButton.textContent = "暂停检测";
+  message("正在检测视频…");
+  try {
+    if (video.ended) video.currentTime = 0;
+    await video.play();
+    let lastTime = -1;
+    while (!video.ended && upload === request) {
+      if (video.error) throw new Error("视频解码失败。");
+      if (video.readyState < 2 || video.currentTime === lastTime) {
+        await new Promise(resolve => setTimeout(resolve, 20));
+        continue;
+      }
+      lastTime = video.currentTime;
+      frame.getContext("2d").drawImage(video, 0, 0, frame.width, frame.height);
+      const blob = await new Promise(resolve => frame.toBlob(resolve, "image/jpeg", 0.92));
+      if (!blob) throw new Error("无法读取当前帧。");
+      const response = await fetch("/api/detect?" + params, {
+        method: "POST", body: blob, signal: request.signal
+      });
+      const data = await response.json();
+      if (upload !== request) return;
+      if (!response.ok) throw new Error(data.error || "视频检测失败。");
+      image.getContext("2d").drawImage(frame, 0, 0);
+      times.push(data.inference_ms);
+      if (times.length > 15) times.shift();
+      const elapsed = times.reduce((sum, value) => sum + value, 0);
+      selected.fps = elapsed > 0 ? (1000 * times.length / elapsed).toFixed(1) : "–";
+      result = data;
+      draw();
+      message(lastTime.toFixed(1) + " / " + video.duration.toFixed(1) + " 秒");
+    }
+    if (upload === request) message("检测完成。再次点击可重新播放。");
+  } catch (error) {
+    if (upload === request) message(error.message, true);
+  } finally {
+    if (upload === request) {
+      video.pause();
+      upload = null;
+      runButton.textContent = video.ended ? "重新检测" : "继续检测";
+    }
+  }
+}
+
+function pauseVideo() {
+  if (!selected?.video || !upload) return;
+  selected.video.pause();
+  upload.abort();
+  upload = null;
+  runButton.textContent = "继续检测";
+  message("已暂停。");
+}
+
+
 async function selectFile(file, name) {
+  pauseVideo();
   const version = ++selection;
   if (upload) upload.abort();
   upload = null;
   runButton.textContent = "开始检测";
   compareButton.textContent = "同图对比";
+  if (file && (file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name))) {
+    await selectVideo(file, version);
+    return false;
+  }
   if (!file || !inferredType(file)) {
-    message("请选择 JPEG、PNG 或 WebP 图片。", true);
+    message("请选择图片或视频。", true);
     setButtonsDisabled(!selected);
     return false;
   }
@@ -135,7 +270,9 @@ async function selectFile(file, name) {
       message("图片像素数超过 2,000 万。", true);
       return false;
     }
+    releaseVideo();
     selected = {file, image, type: inferredType(file)};
+    $("show-labels").parentElement.hidden = false;
     clearResults();
     $("comparison").hidden = true;
     $("comparison-rows").replaceChildren();
@@ -233,7 +370,9 @@ function comparisonModels() {
 }
 
 async function detect(compare = false) {
+  if (selected?.video && upload) return pauseVideo();
   if (!selected || upload || !form.reportValidity()) return;
+  if (selected.video) return detectVideo();
   const active = form.elements.model.value;
   const models = compare ? comparisonModels() : [active];
   const {file, type} = selected;
@@ -303,6 +442,7 @@ form.addEventListener("submit", event => {
   detect();
 });
 form.addEventListener("change", event => {
+  pauseVideo();
   if (event.target.name === "model") updateModelSettings();
 });
 $("confidence").addEventListener("input", event => {

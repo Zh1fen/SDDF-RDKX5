@@ -1,5 +1,7 @@
 # RDK X5 发布包
 
+[项目首页](../README.zh-CN.md) &nbsp; / &nbsp; [部署指南](deploy.md) · [实拍素材](#footage)
+
 | 量化档 | 文件命名 | API 的 `model` 参数 |
 | --- | --- | --- |
 | 混合精度 | `models/sddf-<s/m/l>-sf-glu-bpu.bin` | `s`、`m`、`l` |
@@ -21,3 +23,16 @@
 | 猫 | `web/samples/cat.jpg` | `COD10K-CAM-2-Terrestrial-23-Cat-1378.jpg` |
 | 蜥蜴 | `web/samples/lizard.jpg` | `NC4K-33-Lizard-382.jpg` |
 | 海马 | `web/samples/seahorse.jpg` | `NC4K-70-Sea horse-1194.jpg` |
+
+## Footage
+
+[SDDF on RDK X5 · 0:57](rdkx5-demo.mp4) uses four excerpts from Wikimedia Commons. The excerpts were trimmed, resized and overlaid with SDDF-S predictions. Each adapted clip retains the license shown below. The GIF previews the nest, curlew and grasshopper clips.
+
+| Scene | Source and author | License |
+| --- | --- | --- |
+| Nightjar at the nest | [Marc Plomp, Natuur Digitaal · Stichting Natuurbeelden](https://commons.wikimedia.org/wiki/File:Nachtzwaluw_met_nest_met_ei_en_jongen-4961823.webm) | [CC BY-SA 3.0 NL](https://creativecommons.org/licenses/by-sa/3.0/nl/) |
+| Curlew in grass | [Maoileann](https://commons.wikimedia.org/wiki/File:Curlew_Camouflage-1012650,_Dingle_Peninsula,_Co._Kerry,_Ireland.webm) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Red band-winged grasshoppers | [Wolfgang Forstmeier](https://commons.wikimedia.org/wiki/File:Oedipoda_germanica_--_Rotfl%C3%BCgelige_%C3%96dlandschrecke_--_Red_Band-winged_Grasshopper.webm) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Nightjar at rest | [Marc Plomp, Natuur Digitaal · Stichting Natuurbeelden](https://commons.wikimedia.org/wiki/File:Nachtzwaluw_op_tak_of_prikkeldraad-4961792.webm) | [CC BY-SA 3.0 NL](https://creativecommons.org/licenses/by-sa/3.0/nl/) |
+
+The field clips show box locations. Species names in the credits identify the footage. The two still comparisons use `COD10K-CAM-3-Flying-65-Owl-4511.jpg` and `CAMO-43-Frog-343.jpg` from [OVCOD-D](https://www.modelscope.cn/datasets/yifengzhan/OVCOD-D/summary).

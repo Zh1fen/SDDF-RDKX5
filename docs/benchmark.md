@@ -1,12 +1,14 @@
 # 评测编译后的 SDDF BIN
 
-在 **开发机的仓库根目录** 运行。可以使用发布包中的 BIN，也可以按 [编译指南](build.md) 生成一个。把 `user@rdk-host` 换成你的 RDK 用户名和 IP 地址。
+[项目首页](../README.zh-CN.md) &nbsp; / &nbsp; [编译](build.md) · [板端服务](rdk.md) · [完整报告](evaluation.html)
+
+在 **开发机的仓库根目录** 运行。可以使用发布包中的 BIN，也可以按 [编译指南](build.md) 生成一个。先在开发机和板子上装好 `rsync`。使用发布包时，先在开发机运行 `bash recipes/prepare.sh`。把 `user@rdk-host` 换成你的 RDK 用户名和 IP 地址。
 
 ```bash
 bash recipes/sddf/evaluate.sh user@rdk-host s
 ```
 
-尺寸参数可用 `s`、`m` 或 `l`。使用发布包时可在 `bash recipes/prepare.sh` 准备评分环境后直接测现成的 BIN。脚本默认优先使用本地编译的同尺寸 BIN，其次使用发布包里的混合精度 BIN。也可以显式指定同尺寸的量化文件。
+尺寸参数可用 `s`、`m` 或 `l`。脚本默认优先使用本地编译的同尺寸 BIN，其次使用发布包里的混合精度 BIN。也可以显式指定同尺寸的量化文件。
 
 ```bash
 bash recipes/sddf/evaluate.sh user@rdk-host s models/sddf-s-int8.bin
@@ -50,5 +52,5 @@ SDDF_IMAGES_ZIP="$HOME/Downloads/OVCOD-D-images.zip" bash recipes/sddf/evaluate.
 
 ```bash
 cd ~/sddf-rdkx5
-bash recipes/benchmark_board.sh models/sddf-s-sf-glu-bpu.bin photo.jpg results/speed-s
+bash recipes/benchmark_board.sh models/sddf-s-sf-glu-bpu.bin web/sample.jpg results/speed-s
 ```

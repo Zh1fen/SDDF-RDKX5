@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+caller_dir=$PWD
 cd "$(dirname "$0")/../.."
 
 if (( $# < 2 || $# > 3 )) || [[ $1 == -* ]]; then
@@ -14,10 +15,15 @@ bin="build/sddf-$scale/output/sddf-$scale-sf-glu-bpu.bin"
 if [[ ! -s "$bin" ]]; then
   bin="models/sddf-$scale-sf-glu-bpu.bin"
 fi
-bin=${3:-$bin}
+if [[ -n ${3:-} ]]; then
+  bin=$3
+  if [[ $bin != /* && -f "$caller_dir/$bin" ]]; then
+    bin="$caller_dir/$bin"
+  fi
+fi
 image=openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8
 if [[ ! -s "$bin" ]]; then
-  echo "Run bash recipes/sddf/build.sh $scale to generate $bin." >&2
+  echo "BIN not found: $bin. Build SDDF-$scale or specify an existing BIN." >&2
   exit 1
 fi
 if ! docker image inspect "$image" >/dev/null 2>&1 ||

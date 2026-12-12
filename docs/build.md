@@ -1,5 +1,7 @@
 # 在 WSL 2 或 Linux 上编译 SDDF
 
+[项目首页](../README.zh-CN.md) &nbsp; / &nbsp; [部署指南](deploy.md) · [评测](benchmark.md)
+
 开发机使用 **x86-64 Linux**。实测宿主是 WSL 2 Ubuntu 24.04，Docker 容器使用厂商的 Ubuntu 20.04 + Python 3.10 + **OpenExplorer X5 CPU v1.2.8**。开发机用 CPU 即可完成转换。RDK X5 使用板端自带的 BPU 运行时。建议给开发环境预留至少 25 GB 空间，编译多个尺寸时多留一些。[地瓜机器人 v1.2.8 工具链](https://developer.d-robotics.cc/rdk_x_doc/en/Advanced_development/toolchain_development/rdk_x5/oe_toolchain_v1.2.8)
 
 ## 1. 准备 Docker
@@ -76,4 +78,4 @@ SDDF_IMAGES_ZIP="$HOME/Downloads/OVCOD-D-images.zip" bash recipes/sddf/build.sh 
 | 构建日志与产物校验 | `build/sddf-s/build.log`、`build/sddf-s/artifacts.sha256` |
 | 量化配置 | [recipes/sddf/mapper-s.yaml](../recipes/sddf/mapper-s.yaml) |
 
-导出从 checkpoint 计算 OVCOD-D 文本和子描述原型，先导出视觉与回归子图并和原始 PyTorch 结果比较，再合并分类、门控与回归。编译前把 SF-GLU 峰值索引改写为 Bayes-E 支持的运算。混合精度配置为部分对误差敏感的节点指定 INT16，其余节点按编译器配置量化。编译完成后按 [板端部署步骤](rdk.md) 传入 BIN。
+导出从 checkpoint 计算 OVCOD-D 文本和子描述原型，先导出视觉与回归子图并和原始 PyTorch 结果比较，再合并分类、门控与回归。编译前把 SF-GLU 峰值索引改写为 Bayes-E 支持的运算。混合精度配置为部分对误差敏感的节点指定 INT16，其余节点按编译器配置量化。编译完成后按[部署步骤](deploy.md#部署自己编译的-bin)把 BIN 传到板子上。

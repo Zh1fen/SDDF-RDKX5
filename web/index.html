@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="在 RDK X5 上用同一张图片对比 SDDF、DOSOD 和多代 YOLO。">
-  <title>SDDF · 图片检测</title>
+  <meta name="description" content="在 RDK X5 上检测图片和视频，比较 SDDF、DOSOD 和 YOLO 的检测结果。">
+  <title>SDDF · 图片与视频检测</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
@@ -18,28 +18,28 @@
   </header>
   <main>
     <section class="intro" aria-labelledby="title">
-      <h1 id="title">图片目标检测</h1>
-      <p>上传图片，在 RDK X5 上对比 SDDF、DOSOD 和多代 YOLO 的检测框与耗时。</p>
+      <h1 id="title">图片与视频检测</h1>
+      <p>上传视频查看板端检测效果，或用同一张图片对比多个模型。</p>
     </section>
     <div class="workspace">
       <section class="panel image-panel" aria-labelledby="image-title">
         <div class="panel-head">
           <div>
-            <h2 id="image-title">图片预览</h2>
-            <p id="file-name" class="file-name">尚未选择图片</p>
+            <h2 id="image-title">检测预览</h2>
+            <p id="file-name" class="file-name">尚未选择文件</p>
           </div>
-          <button id="choose-again" class="button secondary" type="button" hidden>更换图片</button>
+          <button id="choose-again" class="button secondary" type="button" hidden>更换文件</button>
         </div>
         <div id="viewer" class="viewer">
           <div id="empty" class="empty">
             <div class="image-icon" aria-hidden="true"></div>
-            <p class="empty-title">拖入一张图片</p>
-            <p class="image-format">JPEG、PNG 或 WebP，最大 12 MiB</p>
-            <button id="choose" class="button light" type="button">选择图片</button>
+            <p class="empty-title">拖入图片或视频</p>
+            <p class="image-format">图片 ≤ 12 MiB · 视频 MP4 / WebM</p>
+            <button id="choose" class="button light" type="button">选择文件</button>
           </div>
-          <canvas id="canvas" aria-label="上传的图片与检测框" hidden></canvas>
+          <canvas id="canvas" aria-label="图片或视频帧与检测框" hidden></canvas>
         </div>
-        <input id="file" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
+        <input id="file" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,video/mp4,video/webm,.mp4,.webm,.mov,.m4v" hidden>
         <div class="image-footer">
           <div class="sample-heading">
             <h3 id="sample-title" hidden>试用示例</h3>
@@ -126,7 +126,7 @@
         </section>
         <section class="panel results" aria-labelledby="results-title">
           <div class="section-head"><h2 id="results-title">检测结果</h2><span id="result-model" class="precision" hidden></span></div>
-          <p id="feedback" class="feedback" role="status">选择图片后即可开始。</p>
+          <p id="feedback" class="feedback" role="status">选择文件后即可开始。</p>
           <div id="metrics" class="metrics" hidden>
             <div><strong id="count">—</strong><span>显示框数</span></div>
             <div><strong id="inference">—</strong><span>模型运行</span></div>

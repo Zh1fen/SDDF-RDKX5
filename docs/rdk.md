@@ -1,14 +1,22 @@
 # RDK X5 网页服务与 API
 
+[项目首页](../README.zh-CN.md) &nbsp; / &nbsp; [部署指南](deploy.md) · [评测](benchmark.md) · [对比模型](baselines.md)
+
 第一次上板，先按 [部署指南](deploy.md) 跑通网页。要从局域网直接访问，可以用 `--host 0.0.0.0 --allow 192.168.1.0/24` 启动服务，把示例网段换成自己的网段。部署目录可通过 `recipes/deploy_board.sh` 的第三个参数指定。
+
+## 检测本地视频
+
+把浏览器能播放的 MP4 或 WebM 拖进预览区，选好模型，点击“开始检测”。想看最靠前的一个框，把“最多显示”设为 1。检测中可以暂停、继续或更换文件。
+
+浏览器在本地播放视频，把当前画面转成 JPEG 发给板子的 `/api/detect`，收到结果后再取下一帧。每个框都画在送检的那一帧上。画面显示模型、量化精度和推理 FPS。FPS 等于最近最多 15 个采样帧的数量乘以 1000，再除以这些帧的 `inference_ms` 总和。网页刷新速度还受解码、网络和前后处理耗时影响。
 
 ## 验证与性能测试
 
-服务启动后，在板端或通过 SSH 转发运行。将 `photo.jpg` 换成与 Content-Type 对应的实际图片文件。
+在板端进入 `~/sddf-rdkx5/`，用自带的猫头鹰样图检查服务。
 
 ```bash
 curl -fsS http://127.0.0.1:8765/api/health
-curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \
+curl -fsS -H 'Content-Type: image/jpeg' --data-binary @web/sample.jpg \
   'http://127.0.0.1:8765/api/detect?model=s&confidence=0.01&limit=5'
 ```
 
@@ -17,22 +25,24 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \
 在板端用同一张真实图测纯运行时吞吐量，保持图像、RDK 系统版本和散热条件一致。
 
 ```bash
-bash recipes/benchmark_board.sh models/sddf-s-sf-glu-bpu.bin photo.jpg results/speed-s
+bash recipes/benchmark_board.sh models/sddf-s-sf-glu-bpu.bin web/sample.jpg results/speed-s
 ```
 
-脚本用与部署代码相同的预处理生成 640×640 NV12，分别用 `hrt_model_exec perf` 的 1 和 8 个 worker 跑 200 帧，记录 FPS、平均延迟和输入哈希。对比包含预处理、解码和 NMS 的耗时，可看下方的 API `processing_ms`。在已有完整仓库和样本目录的板子上，还可运行 `PYTHONPATH=deploy python3 accelerated/run_sparse.py --limit 24`，输出逐图耗时到 `results/x5-full-rerun.json`。24 张测试样本用于部署验证。要测完整 OVCOD-D 测试集的 AP 和 1/8 worker FPS，在开发机运行 `bash recipes/sddf/evaluate.sh user@rdk-host s`。详见 [评测指南](benchmark.md)。
+脚本用与部署代码相同的预处理生成 640×640 NV12，分别用 `hrt_model_exec perf` 的 1 和 8 个 worker 跑 200 帧，记录 FPS、平均延迟和输入哈希。对比包含预处理、解码和 NMS 的耗时，可看下方的 API `processing_ms`。
+
+要测完整 OVCOD-D 测试集的 AP 和 1/8 worker FPS，在开发机运行 `bash recipes/sddf/evaluate.sh user@rdk-host s`。详见 [评测指南](benchmark.md)。
 
 ## HTTP API
 
-`/api/health` 返回当前可选模型、词表与默认阈值。`POST /api/detect` 接收 JPEG、PNG 或 WebP 原始字节，单图最多 12 MiB 和 2,000 万像素。默认原始分数阈值是 **1%**。检测框坐标为原图像素坐标 `[x1, y1, x2, y2]`。 `inference_ms` 为调用模型运行时的耗时。`processing_ms` 包含预处理、推理与后处理。服务缓存最近使用的两个模型，切换到未缓存的模型时会先加载 BIN。两个计时字段均从加载完成后开始统计。
+`/api/health` 返回当前可选模型、词表与默认阈值。`POST /api/detect` 接收 JPEG、PNG 或 WebP 原始字节，单图最多 12 MiB 和 2,000 万像素。默认原始分数阈值是 **1%**。检测框坐标为原图像素坐标 `[x1, y1, x2, y2]`。`inference_ms` 为调用模型运行时的耗时。`processing_ms` 包含预处理、推理与后处理。服务缓存最近使用的两个模型，切换到未缓存的模型时会先加载 BIN。两个计时字段均从加载完成后开始统计。
 
 SDDF 的网页可显示偏置校正分数，用于阅读单图结果。检测 API、排序与阈值判断使用原始分数。
 
 安装 [YOLO-World 文本编码器](baselines.md#在网页启用自定义提示词) 后，可以用 `prompts` 指定最多 32 个类别。结果返回按顺序去重的 `prompts` 和 `prompt_encoding_ms`。第一次自定义检测还会初始化文本编码器，该耗时计入 `processing_ms`。
 
 ```bash
-curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \
-  'http://127.0.0.1:8765/api/detect?model=yolo-world&prompts=domestic%20cat%2Cbicycle%20helmet'
+curl -fsS -H 'Content-Type: image/jpeg' --data-binary @web/sample.jpg \
+  'http://127.0.0.1:8765/api/detect?model=yolo-world&prompts=owl%2Cbird'
 ```
 
 ## systemd

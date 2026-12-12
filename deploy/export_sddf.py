@@ -74,7 +74,7 @@ def load_model():
                       side_effect=lambda model_name, config: CLIPTextModelWithProjection(config)):
         model = registry.build(cfg.model)
     checkpoint_path = os.environ.get("SDDF_CHECKPOINT") or ROOT / f"downloads/sddf-{SCALE}.pth"
-    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False, mmap=True)
+    checkpoint = torch.load(str(checkpoint_path), map_location="cpu", weights_only=False, mmap=True)
     state = checkpoint["state_dict"]
     incompatible = model.load_state_dict(state, strict=False)
     missing = [key for key in incompatible.missing_keys if not key.endswith(".position_ids")]
@@ -115,10 +115,7 @@ def save_bank(head, filename):
 
 
 def export(model, inputs, path, input_names, output_names):
-    if path.exists():
-        onnx.checker.check_model(str(path))
-        print(f"Reusing verified {path.name}", flush=True)
-        return
+    # Different checkpoints of the same size share the same output filename.
     temporary = path.with_suffix(".export.onnx")
     torch.onnx.export(model, inputs, str(temporary), input_names=input_names,
                       output_names=output_names, do_constant_folding=True, opset_version=11)
