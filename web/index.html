@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="description" content="在 RDK X5 上检测图片和视频，比较 SDDF、DOSOD 和 YOLO 的检测结果。">
-  <title>SDDF · 图片与视频检测</title>
+  <title>SDDF · 实时目标检测</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
@@ -18,17 +18,23 @@
   </header>
   <main>
     <section class="intro" aria-labelledby="title">
-      <h1 id="title">图片与视频检测</h1>
-      <p>上传视频查看板端检测效果，或用同一张图片对比多个模型。</p>
+      <h1 id="title">目标检测</h1>
+      <p>选择本地文件或摄像头，用 RDK X5 实时推理。</p>
     </section>
     <div class="workspace">
       <section class="panel image-panel" aria-labelledby="image-title">
+        <div class="sources" role="group" aria-label="画面来源">
+          <button type="button" data-source="file" aria-pressed="true">本地文件</button>
+          <button type="button" data-source="pc" aria-pressed="false">电脑摄像头</button>
+          <button type="button" data-source="board" aria-pressed="false">RDK 摄像头</button>
+        </div>
         <div class="panel-head">
           <div>
             <h2 id="image-title">检测预览</h2>
             <p id="file-name" class="file-name">尚未选择文件</p>
           </div>
           <button id="choose-again" class="button secondary" type="button" hidden>更换文件</button>
+          <button id="stop-camera" class="button stop" type="button" hidden>停止检测</button>
         </div>
         <div id="viewer" class="viewer">
           <div id="empty" class="empty">
@@ -37,10 +43,17 @@
             <p class="image-format">图片 ≤ 12 MiB · 视频 MP4 / WebM</p>
             <button id="choose" class="button light" type="button">选择文件</button>
           </div>
+          <div id="camera-idle" class="empty" hidden>
+            <div class="camera-icon" aria-hidden="true"></div>
+            <p class="empty-title" id="camera-title"></p>
+            <p class="image-format" id="camera-hint"></p>
+            <button id="start-camera" class="button light" type="button">开启摄像头并检测</button>
+            <a id="local-entry" class="button light" hidden>打开本机入口 ↗</a>
+          </div>
           <canvas id="canvas" aria-label="图片或视频帧与检测框" hidden></canvas>
         </div>
         <input id="file" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,video/mp4,video/webm,.mp4,.webm,.mov,.m4v" hidden>
-        <div class="image-footer">
+        <div class="image-footer" id="file-footer">
           <div class="sample-heading">
             <h3 id="sample-title" hidden>试用示例</h3>
             <label class="toggle"><input id="show-labels" type="checkbox" checked>显示标签</label>
@@ -66,6 +79,30 @@
               <img alt="">
               <span>海马</span>
             </button>
+          </div>
+          <div id="clip-section" hidden>
+            <div class="sample-heading">
+              <h3 id="clip-title">实拍视频</h3>
+              <span class="sample-hint">点击即用当前模型检测</span>
+            </div>
+            <div class="samples clips" role="group" aria-labelledby="clip-title">
+              <button class="sample clip" type="button" data-url="/clips/nightjar-nest.mp4">
+                <img alt="">
+                <span>草丛里的夜鹰</span><small>▶ 0:09</small>
+              </button>
+              <button class="sample clip" type="button" data-url="/clips/curlew.mp4">
+                <img alt="">
+                <span>草坡上的杓鹬</span><small>▶ 0:09</small>
+              </button>
+              <button class="sample clip" type="button" data-url="/clips/grasshopper.mp4">
+                <img alt="">
+                <span>碎石间的蝗虫</span><small>▶ 0:08</small>
+              </button>
+              <button class="sample clip" type="button" data-url="/clips/nightjar-roost.mp4">
+                <img alt="">
+                <span>静栖的夜鹰</span><small>▶ 0:09</small>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -126,7 +163,7 @@
         </section>
         <section class="panel results" aria-labelledby="results-title">
           <div class="section-head"><h2 id="results-title">检测结果</h2><span id="result-model" class="precision" hidden></span></div>
-          <p id="feedback" class="feedback" role="status">选择文件后即可开始。</p>
+          <p id="feedback" class="feedback" role="status">请选择文件或摄像头。</p>
           <div id="metrics" class="metrics" hidden>
             <div><strong id="count">—</strong><span>显示框数</span></div>
             <div><strong id="inference">—</strong><span>模型运行</span></div>

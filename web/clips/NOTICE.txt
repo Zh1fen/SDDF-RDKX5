@@ -1,0 +1,28 @@
+SDDF-RDKX5 | Media attribution
+Excerpts trimmed, resized, re-encoded and shown with and without model results. Adapted excerpts retain the licenses below.
+
+Nightjar at the nest — Marc Plomp, Natuur Digitaal · Stichting Natuurbeelden
+https://commons.wikimedia.org/wiki/File:Nachtzwaluw_met_nest_met_ei_en_jongen-4961823.webm
+CC BY-SA 3.0 NL https://creativecommons.org/licenses/by-sa/3.0/nl/
+
+Curlew in grass — Maoileann
+https://commons.wikimedia.org/wiki/File:Curlew_Camouflage-1012650,_Dingle_Peninsula,_Co._Kerry,_Ireland.webm
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
+Red band-winged grasshoppers — Wolfgang Forstmeier
+https://commons.wikimedia.org/wiki/File:Oedipoda_germanica_--_Rotfl%C3%BCgelige_%C3%96dlandschrecke_--_Red_Band-winged_Grasshopper.webm
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+
+Nightjar at rest — Marc Plomp, Natuur Digitaal · Stichting Natuurbeelden
+https://commons.wikimedia.org/wiki/File:Nachtzwaluw_op_tak_of_prikkeldraad-4961792.webm
+CC BY-SA 3.0 NL https://creativecommons.org/licenses/by-sa/3.0/nl/
+
+OVCOD-D evaluation samples from https://www.modelscope.cn/datasets/yifengzhan/OVCOD-D
+SDDF results https://github.com/Zh1fen/SDDF
+
+| 猫头鹰 | `web/sample.jpg` | `COD10K-CAM-3-Flying-65-Owl-4608.jpg` |
+| 蝴蝶 | `web/samples/butterfly.jpg` | `COD10K-CAM-3-Flying-55-Butterfly-3335.jpg` |
+| 猫 | `web/samples/cat.jpg` | `COD10K-CAM-2-Terrestrial-23-Cat-1378.jpg` |
+| 蜥蜴 | `web/samples/lizard.jpg` | `NC4K-33-Lizard-382.jpg` |
+| 海马 | `web/samples/seahorse.jpg` | `NC4K-70-Sea horse-1194.jpg` |
+Field demo stills: `COD10K-CAM-3-Flying-65-Owl-4511.jpg` and `CAMO-43-Frog-343.jpg`

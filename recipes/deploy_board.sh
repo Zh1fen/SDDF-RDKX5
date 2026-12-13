@@ -37,7 +37,8 @@ for source in "${models[@]}"; do
 done
 
 web_samples=()
-for sample in web/sample.jpg web/samples/{butterfly,cat,lizard,seahorse}.jpg; do
+for sample in web/sample.jpg web/samples/{butterfly,cat,lizard,seahorse}.jpg \
+              web/clips/NOTICE.txt web/clips/{nightjar-nest,curlew,grasshopper,nightjar-roost}.{jpg,mp4}; do
   if [[ -f "$sample" ]]; then
     web_samples+=("$sample")
   fi

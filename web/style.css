@@ -40,6 +40,26 @@ h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.18; letter-spacing: -.025
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 350px); gap: 18px; align-items: start; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 2px 7px #16292308; }
 .image-panel { padding: 17px; }
+.sources {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+  background: var(--page); border-radius: 10px; padding: 4px; margin-bottom: 17px;
+}
+.sources button {
+  border: none; border-radius: 7px; color: var(--muted); background: transparent;
+  font-size: clamp(12px, 3vw, 14px); font-weight: 630; padding: 9px 2px;
+}
+.sources button[aria-pressed="false"]:hover { color: var(--accent); }
+.sources [aria-pressed="true"] { color: white; background: var(--accent); }
+.camera-icon {
+  width: 48px; height: 35px; margin: 0 auto 18px; border: 2px solid #88ae9e;
+  border-radius: 9px; display: grid; place-items: center;
+}
+.camera-icon::before { content: ""; width: 16px; height: 16px; border: 2px solid #98c9b2; border-radius: 50%; }
+.viewer:has(#camera-idle:not([hidden])) { cursor: default; }
+#local-entry { display: inline-block; text-decoration: none; }
+.stop { color: #9e3126; background: #fff0ed; }
+.stop:hover { background: #ffdfd8; }
+.actions:has(#compare[hidden]) { display: none; }
 .panel-head, .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .panel-head { padding: 0 1px 13px; }
 h2 { font-size: 17px; line-height: 1.4; font-weight: 730; }
@@ -163,3 +183,17 @@ th:last-child, td:last-child { text-align: right; font-variant-numeric: tabular-
   resize: vertical; font: inherit; font-size: 13px; color: inherit;
 }
 .custom-prompt-settings small { color: var(--muted); font-size: 11px; }
+
+#clip-section { border-top: 1px solid var(--line); padding-top: 13px; margin-top: 15px; }
+.sample-hint { font-size: 12px; color: var(--muted); }
+.clips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.clip { position: relative; }
+.clip img { aspect-ratio: 16 / 9; }
+.clip small {
+  position: absolute; right: 9px; bottom: 32px; padding: 1px 6px; border-radius: 4px;
+  background: #0d211bd9; color: #fff; font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.sample[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 570px) {
+  .clips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,5 +1,6 @@
 """LAN image detection and comparison on RDK X5."""
 import argparse
+import base64
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -22,6 +23,7 @@ WEB = Path(__file__).resolve().parent
 ROOT = WEB.parent
 sys.path[:0] = [str(ROOT / "deploy"), str(ROOT / "accelerated")]
 from baselines import BASELINES, BaselineDetector
+from camera import Camera, CameraError
 from classic_yolo import CLASSIC_MODELS, COCO_LABELS, ClassicDetector
 from prompt_encoder import PromptEncoder, available as prompt_encoder_available, parse_prompts
 from run_batch import BoardGraph
@@ -68,7 +70,9 @@ MODEL_CACHE_SIZE = 2
 MAX_BYTES = 12 * 1024 * 1024
 MAX_PIXELS = 20_000_000
 FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WEBP"}
+CLIPS = ("nightjar-nest", "curlew", "grasshopper", "nightjar-roost")
 STATIC = {
+    **{f"/clips/{name}.jpg": (f"clips/{name}.jpg", "image/jpeg") for name in CLIPS},
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -148,6 +152,9 @@ class Detector:
 
     def detect(self, model_id, confidence, limit, data, content_type, prompts=None):
         original = load_image(data, content_type)
+        return self.detect_frame(model_id, confidence, limit, original, prompts)
+
+    def detect_frame(self, model_id, confidence, limit, original, prompts=None):
         board = self.graph(model_id)
         model = self.models[model_id]
         started = perf_counter()
@@ -198,7 +205,8 @@ class Detector:
 class Server(ThreadingHTTPServer):
     request_queue_size = 12
 
-    def __init__(self, address, allowed, worker, detector):
+    def __init__(self, address, allowed, worker, detector, camera=None):
+        self.camera = camera
         self.allowed = allowed
         self.worker = worker
         self.detector = detector
@@ -207,6 +215,10 @@ class Server(ThreadingHTTPServer):
             url: ((WEB / filename).read_bytes(), mime)
             for url, (filename, mime) in STATIC.items()
             if url in {"/", "/style.css", "/app.js"} or (WEB / filename).is_file()
+        }
+        self.clips = {
+            f"/clips/{name}.mp4": WEB / f"clips/{name}.mp4" for name in CLIPS
+            if f"/clips/{name}.jpg" in self.assets and (WEB / f"clips/{name}.mp4").is_file()
         }
         super().__init__(address, Handler)
 
@@ -247,7 +259,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'")
+                         "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(content)
@@ -261,11 +273,19 @@ class Handler(BaseHTTPRequestHandler):
         self.log_message('"%s %s %s" %s %s', self.command, urlsplit(self.path).path,
                          self.request_version, code, size)
 
+    def camera_allowed(self):
+        # SSH forwarding terminates on loopback. Reject LAN and DNS-rebound requests.
+        host = self.headers.get("Host", "").lower().split(":")[0]
+        return (self.server.camera is not None and ip_address(self.client_address[0]).is_loopback
+                and host in {"127.0.0.1", "localhost"})
+
     def do_GET(self):
         path = urlsplit(self.path).path
         if path in self.server.assets:
             content, mime = self.server.assets[path]
             self.reply(200, content, mime)
+        elif path in self.server.clips:
+            self.reply(200, self.server.clips[path].read_bytes(), "video/mp4")
         elif path == "/api/health":
             details = {
                 model_id: {
@@ -283,11 +303,13 @@ class Handler(BaseHTTPRequestHandler):
                 details["yolo-world"]["custom_prompts"] = self.server.detector.custom_prompts
             self.json_reply(200, {
                 "status": "ready",
+                "board_camera": self.camera_allowed(),
                 "device": "RDK X5 BPU",
                 "models": list(details),
                 "default_model": self.server.detector.default_model,
                 "model_details": details,
-                "sample_urls": [url for url in self.server.assets if url.endswith(".jpg")],
+                "sample_urls": [url for url in self.server.assets if url.endswith(".jpg") and not url.startswith("/clips/")],
+                "clip_urls": list(self.server.clips),
             })
         else:
             self.json_reply(404, {"error": "找不到这个地址。"})
@@ -296,10 +318,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         target = urlsplit(self.path)
-        if target.path != "/api/detect":
+        if target.path not in {"/api/detect", "/api/camera/frame"}:
             return self.json_reply(404, {"error": "找不到这个地址。"})
+        camera = target.path == "/api/camera/frame"
+        if camera and (not self.camera_allowed() or self.headers.get("X-SDDF-Camera") != "1"
+                       or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"):
+            return self.json_reply(403, {"error": "请从本机 SSH 转发入口使用 RDK 摄像头。"})
         try:
-            return self.run_detection(target.query)
+            return self.run_detection(target.query, camera)
+        except CameraError as error:
+            self.json_reply(503, {"error": str(error)})
         except RequestError as error:
             self.json_reply(error.status, {"error": str(error)})
         except TimeoutError:
@@ -310,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
             logging.exception("Detection failed")
             self.json_reply(500, {"error": "检测失败，请重试。"})
 
-    def run_detection(self, query):
+    def run_detection(self, query, camera=False):
         try:
             params = parse_qs(query, keep_blank_values=True, max_num_fields=4)
             if set(params) - {"model", "confidence", "limit", "prompts"} or any(len(v) != 1 for v in params.values()):
@@ -335,6 +363,17 @@ class Handler(BaseHTTPRequestHandler):
                 prompts = parse_prompts(params["prompts"][0])
             except ValueError as error:
                 raise RequestError(400, str(error)) from error
+        if camera:
+            frame = self.server.camera.frame()
+            pending = self.server.worker.submit(
+                detector.detect_frame, model_id, confidence, limit, frame, prompts
+            )
+            ok, jpeg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
+            result = pending.result()
+            if not ok:
+                raise CameraError("无法编码摄像头画面。")
+            result["jpeg"] = base64.b64encode(jpeg).decode("ascii")
+            return self.json_reply(200, result)
         content_type = self.headers.get_content_type()
         if content_type not in FORMATS:
             raise RequestError(415, "请上传 JPEG、PNG 或 WebP 原始图片。")
@@ -358,6 +397,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--camera", default="/dev/video0", help="V4L2 RGB device, or 'off'")
     parser.add_argument("--allow", type=ip_network, default=ip_network("127.0.0.0/8"))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -365,7 +405,8 @@ def main():
     detector = Detector()
     with ThreadPoolExecutor(max_workers=1) as worker:
         worker.submit(detector.graph, detector.default_model).result()
-        with Server((args.host, args.port), args.allow, worker, detector) as server:
+        camera = None if args.camera == "off" else Camera(args.camera)
+        with Server((args.host, args.port), args.allow, worker, detector, camera) as server:
             logging.info("Serving on %s:%d", args.host, args.port)
             server.serve_forever()
 

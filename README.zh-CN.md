@@ -12,7 +12,7 @@
 <p align="center">
   <a href="docs/rdkx5-demo.mp4"><img src="docs/rdkx5-demo.gif" width="608" alt="SDDF-S 在草丛和碎石中定位伪装目标"></a>
   <br>
-  <a href="docs/rdkx5-demo.mp4"><strong>▶ 观看完整视频 · 0:57</strong></a> &nbsp; · &nbsp; SDDF-S · INT8 + INT16 · <a href="docs/release.md#footage">素材来源</a>
+  <a href="docs/rdkx5-demo.mp4"><strong>▶ 观看完整视频 · 0:52</strong></a> &nbsp; · &nbsp; SDDF-S · INT8 + INT16
 </p>
 
 先找找草丛里的夜鹰，再看模型给出的框。四段实拍展示目标定位，随后是两组 OVCOD-D 原图对照。画面中的 FPS 按最近 15 帧的板端推理时间计算。
@@ -32,7 +32,9 @@ ssh -t -L 8765:127.0.0.1:8765 "$BOARD" 'cd ~/sddf-rdkx5 && python3 web/server.py
 
 打开[检测网页](http://127.0.0.1:8765/)，试试五张 [OVCOD-D 样图](docs/release.md)，也可以上传自己的图片。按 `Ctrl+C` 退出服务。
 
-**想试视频？** 拖入 MP4 或 WebM，点“开始检测”。[视频操作说明](docs/rdk.md#检测本地视频)
+**想试视频？** 拖入 MP4 或 WebM，点“开始检测”。[视频操作说明](docs/rdk.md#检测本地视频) 也可以点“实拍视频”里的夜鹰、杓鹬或蝗虫，直接用当前模型检测。
+
+**实时检测**　从[本机入口](http://127.0.0.1:8765/)选择电脑或 RDK 摄像头，点“开启摄像头并检测”。[连接与设置](docs/rdk.md#摄像头实时检测)
 
 ## 📊 RDK X5 量化部署实测
 

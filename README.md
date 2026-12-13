@@ -12,7 +12,7 @@ Detect camouflaged objects on RDK X5 with [SDDF](https://github.com/Zh1fen/SDDF)
 <p align="center">
   <a href="docs/rdkx5-demo.mp4"><img src="docs/rdkx5-demo.gif" width="608" alt="SDDF-S localizes camouflaged wildlife on RDK X5"></a>
   <br>
-  <a href="docs/rdkx5-demo.mp4"><strong>▶ Watch the field demo · 0:57</strong></a> &nbsp; · &nbsp; SDDF-S · INT8 + INT16 · <a href="docs/release.md#footage">Footage credits</a>
+  <a href="docs/rdkx5-demo.mp4"><strong>▶ Watch the field demo · 0:52</strong></a> &nbsp; · &nbsp; SDDF-S · INT8 + INT16
 </p>
 
 Can you spot the nightjar before the box appears? Four field clips show localization, followed by two side-by-side examples from OVCOD-D. On-screen FPS uses the last 15 board inference times.
@@ -32,7 +32,9 @@ ssh -t -L 8765:127.0.0.1:8765 "$BOARD" 'cd ~/sddf-rdkx5 && python3 web/server.py
 
 Open the [web demo](http://127.0.0.1:8765/), try the five [OVCOD-D examples](docs/release.md) or upload your own image. Press `Ctrl+C` to stop the service.
 
-**Try a video.** Drop an MP4 or WebM into the preview and click **开始检测** (Start detection). [Video controls](docs/rdk.md#检测本地视频)
+**Try a video.** Drop an MP4 or WebM into the preview and click **开始检测** (Start detection). [Video controls](docs/rdk.md#检测本地视频) Click one of the four field clips under **实拍视频** to try the selected model without uploading a file.
+
+**Live detection** · Open the [forwarded page](http://127.0.0.1:8765/), choose **电脑摄像头** (computer) or **RDK 摄像头** (board), then click **开启摄像头并检测**. [Camera setup in Chinese](docs/rdk.md#摄像头实时检测)
 
 ## 📊 RDK X5 benchmarks
 

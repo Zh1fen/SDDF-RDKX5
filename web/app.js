@@ -19,6 +19,8 @@ let upload = null;
 let selection = 0;
 let compareScale = "s";
 let modelDetails = {};
+let source = "file";
+let boardCamera = false;
 const thresholds = new Map();
 
 function updateModelSettings() {
@@ -37,6 +39,25 @@ function updateModelSettings() {
 }
 
 function setButtonsDisabled(disabled) {
+  if (source !== "file") {
+    const active = Boolean(upload);
+    const ready = Boolean(modelDetails[form.elements.model.value]);
+    const secure = source === "board" ? boardCamera : window.isSecureContext;
+    const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+    $("start-camera").hidden = active || !secure;
+    $("start-camera").disabled = !ready;
+    $("stop-camera").hidden = !active;
+    $("local-entry").hidden = secure || local;
+    $("local-entry").href = "http://127.0.0.1:" + (location.port || "8765") + "/#" + source;
+    if (!secure && ready) {
+      $("camera-hint").textContent = local ? "板端未启用摄像头，请检查服务配置。" :
+        "请通过 SSH 转发打开本机入口，端口为 " + (location.port || "8765") + "。";
+    }
+    runButton.textContent = active ? "停止检测" : "开启摄像头并检测";
+    runButton.disabled = !active && (!ready || !secure);
+    compareButton.disabled = true;
+    return;
+  }
   runButton.disabled = disabled || !modelDetails[form.elements.model.value];
   compareButton.disabled = Boolean(selected?.video) || runButton.disabled || comparisonModels().length < 2;
 }
@@ -61,7 +82,8 @@ function draw() {
   const ratio = Math.min(1, 1500 / Math.max(width, height));
   canvas.width = Math.max(1, Math.round(width * ratio));
   const frameHeight = Math.max(1, Math.round(height * ratio));
-  const header = selected.video ? Math.max(28, Math.round(canvas.width * 0.044)) : 0;
+  const moving = selected.video || selected.camera;
+  const header = moving ? Math.max(28, Math.round(canvas.width * 0.044)) : 0;
   canvas.height = frameHeight + header;
   context.translate(0, header);
   context.drawImage(image, 0, 0, canvas.width, frameHeight);
@@ -82,7 +104,7 @@ function draw() {
     const color = colors[index % colors.length];
     context.strokeStyle = color;
     context.strokeRect(x, y, (x2 - x1) * sx, (y2 - y1) * sy);
-    if (selected.video || !$("show-labels").checked) continue;
+    if (moving || !$("show-labels").checked) continue;
     const label = (index + 1) + "  " + item.label + "  " + formatScore(item.score);
     const labelWidth = Math.min(canvas.width, context.measureText(label).width + 13);
     const labelHeight = fontSize + 8;
@@ -93,7 +115,7 @@ function draw() {
     context.fillStyle = "#132821";
     context.fillText(label, labelX + 6, labelY + labelHeight / 2, Math.max(1, labelWidth - 12));
   }
-  if (selected.video) {
+  if (moving) {
     const title = result.model + "  ·  " + precisionLabels[result.precision];
     context.fillStyle = "#101a18";
     context.fillRect(0, -header, canvas.width, header);
@@ -130,7 +152,7 @@ function releaseVideo() {
   selected.video.load();
 }
 
-async function selectVideo(file, version) {
+async function selectVideo(file, version, name) {
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
@@ -155,12 +177,13 @@ async function selectVideo(file, version) {
     clearResults();
     $("comparison").hidden = true;
     $("comparison-rows").replaceChildren();
-    $("file-name").textContent = file.name + " · " + video.videoWidth + " × " + video.videoHeight;
+    $("file-name").textContent = (name || file.name) + " · " + video.videoWidth + " × " + video.videoHeight;
     $("empty").hidden = true;
     $("choose-again").hidden = false;
     canvas.hidden = false;
     draw();
     message("视频已就绪。播放时按板端返回速度取帧，FPS 按模型推理耗时计算。");
+    return true;
   } catch {
     if (selection === version) message("视频无法解码，请试试 H.264 MP4 或 WebM。", true);
   } finally {
@@ -169,10 +192,7 @@ async function selectVideo(file, version) {
   }
 }
 
-async function detectVideo() {
-  const {video, image} = selected;
-  // Keep the last confirmed frame on screen until its successor has predictions.
-  const frame = image.cloneNode(false);
+function streamParams() {
   const model = form.elements.model.value;
   const params = new URLSearchParams({
     model, limit: $("limit").value, confidence: Number($("confidence").value) / 100
@@ -180,6 +200,21 @@ async function detectVideo() {
   if (modelDetails[model]?.custom_prompts && $("custom-prompts").value.trim()) {
     params.set("prompts", $("custom-prompts").value.trim());
   }
+  return params;
+}
+
+function updateFps(times, ms) {
+  times.push(ms);
+  if (times.length > 15) times.shift();
+  const elapsed = times.reduce((sum, value) => sum + value, 0);
+  selected.fps = elapsed > 0 ? (1000 * times.length / elapsed).toFixed(1) : "–";
+}
+
+async function detectVideo() {
+  const {video, image} = selected;
+  // Keep the last confirmed frame on screen until its successor has predictions.
+  const frame = image.cloneNode(false);
+  const params = streamParams();
   const request = new AbortController();
   upload = request;
   const times = [];
@@ -207,10 +242,7 @@ async function detectVideo() {
       if (upload !== request) return;
       if (!response.ok) throw new Error(data.error || "视频检测失败。");
       image.getContext("2d").drawImage(frame, 0, 0);
-      times.push(data.inference_ms);
-      if (times.length > 15) times.shift();
-      const elapsed = times.reduce((sum, value) => sum + value, 0);
-      selected.fps = elapsed > 0 ? (1000 * times.length / elapsed).toFixed(1) : "–";
+      updateFps(times, data.inference_ms);
       result = data;
       draw();
       message(lastTime.toFixed(1) + " / " + video.duration.toFixed(1) + " 秒");
@@ -237,7 +269,159 @@ function pauseVideo() {
 }
 
 
+function clearSample() {
+  sampleRequest?.abort();
+  sampleRequest = null;
+  for (const option of sampleButtons) option.removeAttribute("aria-pressed");
+}
+
+function switchSource(next, error = "") {
+  clearSample();
+  selection++;
+  upload?.abort();
+  upload = null;
+  releaseVideo();
+  selected = null;
+  source = next;
+  const file = source === "file";
+  for (const button of document.querySelectorAll("[data-source]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.source === source));
+  }
+  clearResults();
+  $("comparison").hidden = true;
+  $("comparison-rows").replaceChildren();
+  $("empty").hidden = !file;
+  $("camera-idle").hidden = file;
+  $("file-footer").hidden = !file;
+  $("choose-again").hidden = true;
+  $("show-labels").parentElement.hidden = false;
+  compareButton.hidden = !file;
+  compareButton.textContent = "同图对比";
+  runButton.textContent = "开始检测";
+  canvas.hidden = true;
+  canvas.width = 0;
+  $("file-name").textContent = file ? "尚未选择文件" : "摄像头未开启";
+  $("camera-title").textContent = next === "pc" ? "电脑摄像头" : "RDK 摄像头";
+  $("camera-hint").textContent = next === "pc" ?
+    "浏览器采集画面，发送至 RDK 推理。仅请求视频权限。" :
+    "使用连接在 RDK X5 上的 USB 摄像头，直接在板端检测。";
+  setButtonsDisabled(true);
+  if (error) $("camera-hint").textContent = error;
+  message(error || (file ? "选择文件后即可开始。" : "选好模型，再开启摄像头。"), Boolean(error));
+}
+
+function stopCamera(error = "") {
+  if (source !== "file" && upload) switchSource(source, error);
+}
+
+async function startCamera() {
+  if (upload || runButton.disabled || !form.reportValidity()) return;
+  const request = new AbortController();
+  const signal = request.signal;
+  upload = request;
+  setButtonsDisabled(false);
+  const pc = source === "pc";
+  const times = [];
+  let lastModel;
+  const video = document.createElement("video");
+  const frame = document.createElement("canvas");
+  const display = document.createElement("canvas");
+  function release() {
+    video.srcObject?.getTracks().forEach(track => track.stop());
+    video.srcObject = null;
+  }
+  signal.addEventListener("abort", release, {once: true});
+  $("camera-hint").textContent = pc ? "请允许浏览器使用摄像头…" : "正在连接板端摄像头…";
+  message("正在准备实时检测…");
+  try {
+    if (pc) {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("请使用支持摄像头的浏览器打开本机入口。");
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false, video: {width: {ideal: 1280}, height: {ideal: 720}}
+      });
+      if (signal.aborted) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      video.srcObject = stream;
+      video.muted = true;
+      video.playsInline = true;
+      stream.getVideoTracks()[0].onended = () => {
+        if (!signal.aborted) stopCamera("摄像头已断开，请重新开启。");
+      };
+      await video.play();
+      const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+      frame.width = Math.round(video.videoWidth * scale);
+      frame.height = Math.round(video.videoHeight * scale);
+      display.width = frame.width;
+      display.height = frame.height;
+    }
+    while (!signal.aborted) {
+      if (!form.checkValidity()) throw new Error("请检查分数和显示框数后重新开启。");
+      const params = streamParams().toString();
+      const options = {method: "POST", signal};
+      if (pc) {
+        frame.getContext("2d").drawImage(video, 0, 0, frame.width, frame.height);
+        options.body = await new Promise(resolve => frame.toBlob(resolve, "image/jpeg", 0.86));
+        if (!options.body) throw new Error("摄像头画面读取失败。");
+      } else {
+        options.headers = {"X-SDDF-Camera": "1"};
+      }
+      const path = pc ? "/api/detect?" : "/api/camera/frame?";
+      const response = await fetch(path + params, options);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "检测失败，请重试。");
+      let image = display;
+      if (!pc) {
+        image = new Image();
+        image.src = "data:image/jpeg;base64," + data.jpeg;
+        delete data.jpeg;
+        await image.decode();
+      } else {
+        display.getContext("2d").drawImage(frame, 0, 0);
+      }
+      if (signal.aborted) return;
+      if (params !== streamParams().toString()) continue;
+      if (lastModel !== data.model_id) times.length = 0;
+      lastModel = data.model_id;
+      selected = {camera: true, image};
+      updateFps(times, data.inference_ms);
+      $("camera-idle").hidden = true;
+      canvas.hidden = false;
+      $("file-name").textContent = $("camera-title").textContent + " · " +
+        data.image.width + " × " + data.image.height + " · 实时检测中";
+      showResult(data);
+    }
+  } catch (error) {
+    if (!signal.aborted) {
+      const reasons = {
+        NotAllowedError: "未获得摄像头权限，请在浏览器地址栏中允许访问后重试。",
+        NotFoundError: "没有找到电脑摄像头，请检查连接。",
+        NotReadableError: "电脑摄像头可能被其他程序占用，请关闭后重试。",
+        TypeError: "连接中断，请检查 RDK 服务和 SSH 转发。"
+      };
+      stopCamera(reasons[error.name] || error.message);
+    }
+  } finally {
+    release();
+  }
+}
+
+for (const button of document.querySelectorAll("[data-source]")) {
+  button.addEventListener("click", () => {
+    if (button.dataset.source !== source) switchSource(button.dataset.source);
+  });
+}
+$("start-camera").addEventListener("click", startCamera);
+$("stop-camera").addEventListener("click", () => stopCamera());
+window.addEventListener("pagehide", () => stopCamera());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopCamera();
+});
+
 async function selectFile(file, name) {
+  clearSample();
+  if (source !== "file") switchSource("file");
   pauseVideo();
   const version = ++selection;
   if (upload) upload.abort();
@@ -245,8 +429,7 @@ async function selectFile(file, name) {
   runButton.textContent = "开始检测";
   compareButton.textContent = "同图对比";
   if (file && (file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name))) {
-    await selectVideo(file, version);
-    return false;
+    return selectVideo(file, version, name);
   }
   if (!file || !inferredType(file)) {
     message("请选择图片或视频。", true);
@@ -370,6 +553,7 @@ function comparisonModels() {
 }
 
 async function detect(compare = false) {
+  if (source !== "file") return upload ? stopCamera() : startCamera();
   if (selected?.video && upload) return pauseVideo();
   if (!selected || upload || !form.reportValidity()) return;
   if (selected.video) return detectVideo();
@@ -437,6 +621,12 @@ async function detect(compare = false) {
   }
 }
 
+runButton.addEventListener("click", event => {
+  if (source !== "file" && upload) {
+    event.preventDefault();
+    stopCamera();
+  }
+});
 form.addEventListener("submit", event => {
   event.preventDefault();
   detect();
@@ -460,7 +650,7 @@ $("choose-again").addEventListener("click", () => input.click());
 $("show-labels").addEventListener("change", draw);
 $("corrected-score").addEventListener("change", updateScoreDisplay);
 viewer.addEventListener("click", event => {
-  if (!selected && !event.target.closest("button")) input.click();
+  if (source === "file" && !selected && !event.target.closest("button")) input.click();
 });
 viewer.addEventListener("dragover", event => {
   event.preventDefault();
@@ -476,23 +666,38 @@ viewer.addEventListener("drop", event => {
   if (file) selectFile(file);
 });
 const sampleButtons = [...document.querySelectorAll(".sample")];
+let sampleRequest = null;
 async function detectSample(button) {
-  for (const option of sampleButtons) option.disabled = true;
-  const before = selection;
+  clearSample();
+  pauseVideo();
+  upload?.abort();
+  upload = null;
+  const version = ++selection;
+  const request = new AbortController();
+  sampleRequest = request;
   const url = button.dataset.url;
-  const name = button.querySelector("span").textContent;
+  const name = "示例 · " + button.querySelector("span").textContent;
+  const isClip = url.endsWith(".mp4");
+  setButtonsDisabled(true);
+  message(isClip ? "正在载入实拍视频…" : "正在载入图片…");
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, {signal: request.signal});
     if (!response.ok) throw new Error("Missing sample");
     const blob = await response.blob();
-    if (selection === before &&
-        await selectFile(new File([blob], url.split("/").pop(), {type: "image/jpeg"}), "示例 · " + name)) {
+    if (selection !== version || request.signal.aborted) return;
+    sampleRequest = null;
+    const file = new File([blob], url.split("/").pop(), {type: isClip ? "video/mp4" : "image/jpeg"});
+    if (await selectFile(file, name) && selected?.file === file) {
+      button.setAttribute("aria-pressed", "true");
       detect();
     }
   } catch {
-    if (selection === before) message("示例图片加载失败，请重试。", true);
+    if (selection === version && !request.signal.aborted) {
+      message("示例加载失败，请重试。", true);
+      setButtonsDisabled(!selected);
+    }
   } finally {
-    for (const option of sampleButtons) option.disabled = false;
+    if (sampleRequest === request) sampleRequest = null;
   }
 }
 for (const button of sampleButtons) {
@@ -503,6 +708,7 @@ fetch("/api/health").then(async response => {
   const data = await response.json();
   if (data.status !== "ready") throw new Error("Not ready");
   modelDetails = data.model_details;
+  boardCamera = data.board_camera;
   for (const option of form.querySelectorAll("input[name=model]")) {
     option.disabled = !modelDetails[option.value];
     option.parentElement.hidden = option.disabled;
@@ -512,12 +718,16 @@ fetch("/api/health").then(async response => {
     group.hidden = !group.querySelector("input:enabled");
   }
   const availableSamples = new Set(data.sample_urls);
+  const availableClips = new Set(data.clip_urls);
   for (const button of sampleButtons) {
-    button.hidden = !availableSamples.has(button.dataset.url);
-    if (!button.hidden) button.querySelector("img").src = button.dataset.url;
+    const url = button.dataset.url;
+    button.hidden = !availableSamples.has(url) && !availableClips.has(url);
+    if (!button.hidden) button.querySelector("img").src = url.replace(/\.mp4$/, ".jpg");
   }
+  $("clip-section").hidden = availableClips.size === 0;
   $("samples").hidden = $("sample-title").hidden = availableSamples.size === 0;
   updateModelSettings();
+  if (["#board", "#pc"].includes(location.hash)) switchSource(location.hash.slice(1));
   setButtonsDisabled(!selected);
   $("health").className = "health online";
   $("health").lastChild.textContent = "RDK X5 BPU 已连接";

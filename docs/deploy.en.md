@@ -28,7 +28,9 @@ Run the commands from your computer's Linux terminal. On Windows, use Ubuntu in 
 
 The package contains mixed-precision, INT8, and INT16-priority builds for SDDF-S/M/L. Start with mixed precision. For AP and FPS comparisons, see `models/metrics.csv` in the release.
 
-**Video inference** Drop an MP4 or WebM into the preview and click **开始检测** (Start detection). The browser sends sampled frames to the board. FPS is based on the last 15 model calls.
+**Video inference** Drop an MP4 or WebM into the preview and click **开始检测** (Start detection). The browser sends sampled frames to the board. FPS is based on the last 15 model calls. Click one of the four field clips under **实拍视频** to try the selected model without uploading a file.
+
+**Live detection** · Open the [forwarded page](http://127.0.0.1:8765/), choose **电脑摄像头** (computer) or **RDK 摄像头** (board), then click **开启摄像头并检测**. [Camera setup in Chinese](rdk.md#摄像头实时检测)
 
 ## Compile a trained checkpoint
 
