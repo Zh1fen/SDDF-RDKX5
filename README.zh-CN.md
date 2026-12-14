@@ -42,14 +42,14 @@ ssh -t -L 8765:127.0.0.1:8765 "$BOARD" 'cd ~/sddf-rdkx5 && python3 web/server.py
 
 | 模型 | FP32 AP（.pth） | 混合精度 AP | Δ AP（点） | 1 worker FPS | 8 workers FPS | BIN (MiB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| SDDF-S | 48.64 | 46.21 | -2.43 | 21.63 | 23.05 | 15.20 |
-| SDDF-M | 54.61 | 50.76 | -3.85 | 15.31 | 16.01 | 29.45 |
-| SDDF-L | 57.33 | 56.25 | -1.07 | 10.58 | 10.91 | 46.76 |
+| SDDF-S | 48.64 | 46.21 | -2.43 | 21.62 | 23.05 | 15.20 |
+| SDDF-M | 54.61 | 50.76 | -3.85 | 15.30 | 16.00 | 29.45 |
+| SDDF-L | 57.33 | 56.25 | -1.07 | 10.58 | 10.92 | 46.76 |
 
 - **精度**在 OVCOD-D 全量测试集的 4,354 张图、87 个类别上使用 LVIS bbox AP 评估。FP32 基线由原始 `.pth` 在 PyTorch 中运行。Δ AP 以未四舍五入的数值计算。
 - **FPS** 使用 RDK X5 上的 `hrt_model_exec perf` 测量同一个 BIN 的运行时吞吐，输入为同一张 640×640 NV12 图。每种 worker 设置测两轮，每轮 200 帧。端到端应用耗时还包括图像预处理和后处理。
 
-[完整评测报告（HTML）](docs/evaluation.html) 包含各量化档的精度与延迟、逐类 AP、模型大小、DOSOD 和 YOLO-World-v2 的 FPS 对比，以及测试条件和产物校验值。下载 HTML 后用浏览器打开，可导出 CSV 和 JSON。
+[完整评测报告（HTML）](docs/evaluation.html) 包含各量化档的精度与延迟、逐类 AP、模型大小、DOSOD 和 YOLO-World-v2 的 FPS 对比，以及测试条件和产物校验值。下载 HTML 后用浏览器打开，可导出 CSV 和 JSON。 下载[逐层对比报告](docs/quantization.html)，可以按节点查看三档精度的余弦相似度和实际位宽。
 
 ## 运行前
 
@@ -78,13 +78,14 @@ bash recipes/prepare.sh
 | SDDF-M | `bash recipes/sddf/build.sh m` | `build/sddf-m/output/sddf-m-sf-glu-bpu.bin` |
 | SDDF-L | `bash recipes/sddf/build.sh l` | `build/sddf-l/output/sddf-l-sf-glu-bpu.bin` |
 
-一次编译三个尺寸时，运行下面的命令。
+默认编译混合精度。用 `--precision int8` 或 `--precision int16` 选择单档，传 `--precision all` 一次编出三档。同一尺寸的三档共用一份 ONNX 和 48 张校准图。
 
 ```bash
-bash recipes/sddf/build.sh all
+bash recipes/sddf/build.sh s --precision all    # SDDF-S × 3
+bash recipes/sddf/build.sh all --precision all  # SDDF-S/M/L × 3
 ```
 
-编译成功后会打印 `BIN:` 和路径。每个尺寸的构建目录还保留用于编译的 ONNX、`build.log` 和 `artifacts.sha256`。
+每个 BIN 都只有一个 BPU 子图。输出目录旁的 `graph.json` 记录节点位宽和子图数量，`build.log` 和 `artifacts.sha256` 保存编译日志和文件校验值。INT16 优先档仍有部分运算使用 INT8。
 
 ### 用自己的训练权重编译
 

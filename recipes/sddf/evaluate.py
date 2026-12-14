@@ -181,12 +181,18 @@ def score(annotations, directory):
         if valid.size:
             metrics[key] = float(valid.mean()) * 100
 
+    by_class = {}
+    for index, category in enumerate(CATEGORY_IDS):
+        values = precision[:, :, index]
+        valid = values[values >= 0]
+        by_class[category] = float(valid.mean()) * 100 if valid.size else None
+
     speed = read_speed(directory)
     result = {
         "dataset": "OVCOD-D test", "images": len(image_ids), "detections": len(predictions),
         "model_sha256": (directory / "model.sha256").read_text().split()[0],
         "annotations_sha256": sha256(annotations), "predictions_sha256": sha256(path),
-        "ap_percent": metrics, "runtime": speed,
+        "ap_percent": metrics, "ap_by_category_percent": by_class, "runtime": speed,
     }
     output = directory / "metrics.json"
     temporary = output.with_suffix(".part")

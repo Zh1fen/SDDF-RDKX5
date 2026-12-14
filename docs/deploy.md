@@ -57,6 +57,8 @@ bash recipes/sddf/build.sh s ~/weights/my-sddf-s.pth
 
 M 和 L 用相应尺寸的 checkpoint，把命令里的 `s` 换成 `m` 或 `l`。想用官方权重试编译，运行 `bash recipes/sddf/build.sh s`，脚本会自动下载。Docker 安装、工具链和模型导出的细节见 [编译指南](build.md)。
 
+想比较三档精度，在编译命令末尾加上 `--precision all`。INT8 和 INT16 优先版分别放在同一构建目录的 `int8/output/` 和 `int16/output/` 下。用 `bash recipes/deploy_board.sh --precision all "$BOARD" s` 一次传三份到板子上。
+
 ## 部署自己编译的 BIN
 
 编译完成后，在同一个目录里执行下面的命令。把第一行改成板子的 SSH 地址。部署 M 或 L 时，把第二行的 `s` 换成对应尺寸。

@@ -53,6 +53,10 @@ bash recipes/prepare.sh
 bash recipes/sddf/build.sh s
 # 可单独构建 m、l，也可依次构建三个尺寸
 bash recipes/sddf/build.sh all
+# 同一个尺寸只导出一次 ONNX
+bash recipes/sddf/build.sh s --precision all
+# S、M、L 各编三档，共 9 个 BIN
+bash recipes/sddf/build.sh all --precision all
 ```
 
 用自己的 SDDF checkpoint 时，传入与尺寸对应的 `.pth` 路径。
@@ -74,8 +78,24 @@ SDDF_IMAGES_ZIP="$HOME/Downloads/OVCOD-D-images.zip" bash recipes/sddf/build.sh 
 | 产物 | SDDF-S 路径 |
 | --- | --- |
 | 重写后的 ONNX | `build/sddf-s/sddf-s-sf-glu-bpu.onnx` |
-| RDK X5 BIN | `build/sddf-s/output/sddf-s-sf-glu-bpu.bin` |
+| 混合精度 BIN | `build/sddf-s/output/sddf-s-sf-glu-bpu.bin` |
+| INT8 BIN | `build/sddf-s/int8/output/sddf-s-int8.bin` |
+| INT16 优先 BIN | `build/sddf-s/int16/output/sddf-s-int16.bin` |
 | 构建日志与产物校验 | `build/sddf-s/build.log`、`build/sddf-s/artifacts.sha256` |
 | 量化配置 | [recipes/sddf/mapper-s.yaml](../recipes/sddf/mapper-s.yaml) |
 
 导出从 checkpoint 计算 OVCOD-D 文本和子描述原型，先导出视觉与回归子图并和原始 PyTorch 结果比较，再合并分类、门控与回归。编译前把 SF-GLU 峰值索引改写为 Bayes-E 支持的运算。混合精度配置为部分对误差敏感的节点指定 INT16，其余节点按编译器配置量化。编译完成后按[部署步骤](deploy.md#部署自己编译的-bin)把 BIN 传到板子上。
+
+## 4. 选择量化精度
+
+[precision.py](../recipes/sddf/precision.py) 从对应尺寸的模板生成每档的 `mapper.yaml`。三档固定使用同一套 48 张图和 99.995% 分位数。
+
+| 参数 | 编译方式 |
+| --- | --- |
+| `--precision mixed`（默认） | 给峰值选择、特征归一化和分类等敏感节点指定 INT16 |
+| `--precision int8` | 移除节点的 INT16 指定，采用工具链的默认位宽 |
+| `--precision int16` | 在混合精度配置上优先将卷积输入和输出设为 INT16，部分节点仍用 INT8 |
+
+每档的 `graph.json` 都记录 BPU 子图数、CPU 节点数、实际位宽和余弦相似度统计。编译脚本会检查模型是否仅有一个 BPU 子图、零个 CPU 节点。图片预处理、框解码和 NMS 仍由板端 CPU 完成。
+
+用 `bash recipes/deploy_board.sh --precision all user@rdk-host s` 部署同一尺寸的三档。把 `s` 改成 `all` 即可部署全部九个 BIN。[评测指南](benchmark.md)给出了逐个测 AP 和 FPS 的命令。

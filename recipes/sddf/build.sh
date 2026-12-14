@@ -1,10 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 usage() {
-  echo "Usage: $0 [s|m|l|all] [CHECKPOINT.pth]" >&2
+  echo "Usage: $0 [s|m|l|all] [CHECKPOINT.pth] [--precision mixed|int8|int16|all]" >&2
   exit 2
 }
 
+precision=mixed
+positional=()
+while (( $# )); do
+  case "$1" in
+    --precision)
+      (( $# >= 2 )) || usage
+      precision=$2
+      shift 2 ;;
+    -*) usage ;;
+    *) positional+=("$1"); shift ;;
+  esac
+done
+case "$precision" in
+  mixed|int8|int16) profiles=("$precision") ;;
+  all) profiles=(mixed int8 int16) ;;
+  *) usage ;;
+esac
+set -- "${positional[@]}"
 (( $# <= 2 )) || usage
 case ${1:-s} in
   s|m|l) scales=("${1:-s}") ;;
@@ -62,19 +80,32 @@ mkdir -p accelerated/projection accelerated/visual-head-convsum-precise accelera
 "$python" accelerated/export_full.py
 "$python" recipes/sddf/rewrite_peak.py --scale "$SDDF_SCALE"
 '
-  # The vendor compiler includes dependencies in its root user's Python environment.
-  docker run "${docker_options[@]}" -w "/workspace/$output" \
-    -e SDDF_SCALE="$scale" -e SDDF_OWNER="$(id -u):$(id -g)" \
-    --entrypoint bash "$image" -euc '
+  } 2>&1 | tee "$output/export.log"
+
+  # Export once per scale. Keep each compiler's working files separate.
+  onnx="$output/sddf-$scale-sf-glu-bpu.onnx"
+  for profile in "${profiles[@]}"; do
+    case "$profile" in
+      mixed) job="$output"; suffix=sf-glu-bpu ;;
+      *) job="$output/$profile"; suffix="$profile" ;;
+    esac
+    mkdir -p "$job"
+    bin="$job/output/sddf-$scale-$suffix.bin"
+    cat "$output/export.log" > "$job/build.log"
+    # The vendor compiler uses its own Python environment.
+    docker run "${docker_options[@]}" -w "/workspace/$job" \
+      -e SDDF_SCALE="$scale" -e SDDF_PROFILE="$profile" -e SDDF_OWNER="$(id -u):$(id -g)" \
+      --entrypoint bash "$image" -euc '
+set -o pipefail
 return_output_ownership() { chown -hR -- "$SDDF_OWNER" .; }
 trap return_output_ownership EXIT
-cp "/workspace/recipes/sddf/mapper-$SDDF_SCALE.yaml" mapper.yaml
-hb_mapper makertbin --config mapper.yaml --model-type onnx
-test -s "output/sddf-$SDDF_SCALE-sf-glu-bpu.bin"
-'
-  } 2>&1 | tee "$output/build.log"
-
-  bin="$output/output/sddf-$scale-sf-glu-bpu.bin"
-  sha256sum "$output/sddf-$scale-sf-glu-bpu.onnx" "$bin" > "$output/artifacts.sha256"
-  printf 'BIN: %s\n' "$bin"
+python3 /workspace/recipes/sddf/precision.py "$SDDF_SCALE" "$SDDF_PROFILE" > mapper.yaml
+hb_mapper makertbin --config mapper.yaml --model-type onnx |& tee compile.log
+python3 /workspace/recipes/sddf/inspect_graph.py compile.log > graph.json
+cat graph.json
+' 2>&1 | tee -a "$job/build.log"
+    test -s "$bin"
+    sha256sum "$onnx" "$bin" > "$job/artifacts.sha256"
+    printf 'BIN: %s\n' "$bin"
+  done
 done

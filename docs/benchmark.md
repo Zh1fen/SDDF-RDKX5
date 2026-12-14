@@ -16,12 +16,15 @@ bash recipes/sddf/evaluate.sh user@rdk-host s models/sddf-s-int8.bin
 
 脚本把当前编译出的 BIN 和评测文件传到 RDK 的 `~/sddf-rdkx5-eval/`。板端用系统 Python 和 `hrt_model_exec` 做推理与测速。开发机用编译时已准备好的官方 OpenExplorer 镜像和 LVIS 0.5.3 评分。评测直接使用 BIN，可以在启动网页服务前运行。
 
-已经编译好三个尺寸时，可以按顺序测完。
+用 `bash recipes/sddf/build.sh all --precision all` 编好九个 BIN 后，按顺序评测。每个 BIN 单独生成一份 `metrics.json`，其中 `model_sha256` 对应实际送测的文件，`ap_by_category_percent` 按类别 ID 给出 87 类 AP。
 
 ```bash
-bash recipes/sddf/evaluate.sh user@rdk-host s &&
-bash recipes/sddf/evaluate.sh user@rdk-host m &&
-bash recipes/sddf/evaluate.sh user@rdk-host l
+BOARD=user@rdk-host
+for size in s m l; do
+  for file in "output/sddf-$size-sf-glu-bpu.bin" "int8/output/sddf-$size-int8.bin" "int16/output/sddf-$size-int16.bin"; do
+    bash recipes/sddf/evaluate.sh "$BOARD" "$size" "build/sddf-$size/$file" || break 2
+  done
+done
 ```
 
 ## 数据准备和依赖

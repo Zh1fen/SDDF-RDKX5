@@ -57,6 +57,8 @@ The script exports the PyTorch model to ONNX, calibrates it on 48 OVCOD-D traini
 
 For SDDF-M or SDDF-L, use the matching checkpoint and replace `s` with `m` or `l`. To build from the released SDDF-S checkpoint, run `bash recipes/sddf/build.sh s` and the script downloads it for you. For Docker setup and toolchain details, see the [build guide](build.md).
 
+To compare all three profiles, append `--precision all` to the build command. The INT8 and INT16-priority BINs go in `int8/output/` and `int16/output/` under the same build directory. Use `bash recipes/deploy_board.sh --precision all "$BOARD" s` to send all three to the board.
+
 ## Deploy the compiled BIN
 
 Run these commands in the same directory after compilation. Replace the first line with your board's SSH address. For SDDF-M or SDDF-L, select the matching size in the deployment command.

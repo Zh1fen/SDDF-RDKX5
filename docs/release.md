@@ -12,6 +12,8 @@
 
 `models/SHA256SUMS` 和 `models/metrics.csv` 随发布 ZIP 提供。后者列出各 BIN 对应的 AP、1/8 worker FPS、大小和 SHA-256。按 [评测指南](benchmark.md) 测全量 AP 时，脚本会从 [ModelScope 的 OVCOD-D](https://www.modelscope.cn/datasets/yifengzhan/OVCOD-D/summary) 准备原始数据。
 
+每个尺寸共用一份改写后的 ONNX，三种精度均为 1 个 BPU 子图、0 个 CPU 节点。下载后用浏览器打开[逐层对比报告](quantization.html)，切换 S、M、L 查看各层的余弦相似度和位宽。
+
 ## 网页示例
 
 网页自带 5 张图片和 4 段视频。选好模型后，点击缩略图就能在 RDK X5 上运行检测。

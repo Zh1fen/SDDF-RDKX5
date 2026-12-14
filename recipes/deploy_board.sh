@@ -2,8 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+profile=
+if [[ ${1:-} == --precision ]]; then
+  profile=${2:-}
+  case "$profile" in mixed|int8|int16|all) shift 2 ;; *) echo "Expected mixed, int8, int16 or all." >&2; exit 2 ;; esac
+fi
 if (( $# < 1 || $# > 3 )); then
-  echo "Usage: $0 USER@RDK [s|m|l|all] [BOARD_HOME_SUBDIRECTORY]" >&2
+  echo "Usage: $0 [--precision mixed|int8|int16|all] USER@RDK [s|m|l|all] [BOARD_HOME_SUBDIRECTORY]" >&2
   exit 2
 fi
 board=$1
@@ -15,23 +20,51 @@ if [[ $board == -* || ! $directory =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
   exit 2
 fi
 
-models=()
+# Keep the default single-size deployment mixed and the full release at nine BINs.
+sizes=("$scale")
 if [[ $scale == all ]]; then
-  for size in s m l; do
-    models+=("models/sddf-$size-sf-glu-bpu.bin" "models/sddf-$size-int8.bin" "models/sddf-$size-int16.bin")
-  done
-else
-  model="sddf-$scale-sf-glu-bpu.bin"
-  source="build/sddf-$scale/output/$model"
-  if [[ ! -s "$source" ]]; then
-    source="models/$model"
-  fi
-  models+=("$source")
+  sizes=(s m l)
+  profile=${profile:-all}
 fi
+profile=${profile:-mixed}
+profiles=("$profile")
+if [[ $profile == all ]]; then profiles=(mixed int8 int16); fi
+built=()
+packaged=()
+manifests=()
+for size in "${sizes[@]}"; do
+  for precision in "${profiles[@]}"; do
+    job="build/sddf-$size"
+    suffix=sf-glu-bpu
+    if [[ $precision != mixed ]]; then
+      job="$job/$precision"
+      suffix=$precision
+    fi
+    name="sddf-$size-$suffix.bin"
+    built+=("$job/output/$name")
+    packaged+=("models/$name")
+    manifests+=("$job/artifacts.sha256")
+  done
+done
+
+# Never mix a partial local build with precompiled release files.
+models=("${packaged[@]}")
+for source in "${built[@]}"; do
+  if [[ -s $source ]]; then
+    models=("${built[@]}")
+    for manifest in "${manifests[@]}"; do
+      sha256sum --check --status "$manifest" || {
+        echo "Incomplete or stale build: $manifest. Rebuild the requested sizes and profiles together." >&2
+        exit 1
+      }
+    done
+    break
+  fi
+done
 
 for source in "${models[@]}"; do
   if [[ ! -s "$source" ]]; then
-    echo "Missing $source. Use the release ZIP with models, or build and deploy one size." >&2
+    echo "Missing $source. Use the release ZIP with models, or run recipes/sddf/build.sh with the requested precision." >&2
     exit 1
   fi
 done

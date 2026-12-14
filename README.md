@@ -42,14 +42,14 @@ The table shows the default mixed-precision builds. All three sizes use the same
 
 | Model | FP32 AP (.pth) | Mixed-precision AP | Δ AP (points) | 1 worker FPS | 8 workers FPS | BIN (MiB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| SDDF-S | 48.64 | 46.21 | -2.43 | 21.63 | 23.05 | 15.20 |
-| SDDF-M | 54.61 | 50.76 | -3.85 | 15.31 | 16.01 | 29.45 |
-| SDDF-L | 57.33 | 56.25 | -1.07 | 10.58 | 10.91 | 46.76 |
+| SDDF-S | 48.64 | 46.21 | -2.43 | 21.62 | 23.05 | 15.20 |
+| SDDF-M | 54.61 | 50.76 | -3.85 | 15.30 | 16.00 | 29.45 |
+| SDDF-L | 57.33 | 56.25 | -1.07 | 10.58 | 10.92 | 46.76 |
 
 - **Accuracy** is LVIS bounding-box AP on all 4,354 OVCOD-D test images across 87 classes. The FP32 baseline runs the original `.pth` checkpoint in PyTorch. AP differences use unrounded values.
 - **Throughput** is measured on the RDK X5 with `hrt_model_exec perf` using the same 640×640 NV12 image. Each worker setting runs twice with 200 frames per run. End-to-end timings also include image preprocessing and postprocessing.
 
-The [full HTML report](docs/evaluation.html) covers all quantization profiles, per-class AP, latency, model sizes, FPS comparisons with DOSOD and YOLO-World-v2, test conditions, and artifact checksums. Open the downloaded report in a browser to export CSV or JSON.
+The [full HTML report](docs/evaluation.html) covers all quantization profiles, per-class AP, latency, model sizes, FPS comparisons with DOSOD and YOLO-World-v2, test conditions, and artifact checksums. Open the downloaded report in a browser to export CSV or JSON. Open the [layer-by-layer comparison](docs/quantization.html) to inspect cosine similarity and bit widths for each model.
 
 ## Before you start
 
@@ -78,13 +78,14 @@ Choose the model size you want. The build script fetches the matching checkpoint
 | SDDF-M | `bash recipes/sddf/build.sh m` | `build/sddf-m/output/sddf-m-sf-glu-bpu.bin` |
 | SDDF-L | `bash recipes/sddf/build.sh l` | `build/sddf-l/output/sddf-l-sf-glu-bpu.bin` |
 
-To build all three sizes, run the following command.
+The default is mixed precision. Use `--precision int8`, `--precision int16` or `--precision all` to change it. All three profiles use the same ONNX graph and 48 calibration images.
 
 ```bash
-bash recipes/sddf/build.sh all
+bash recipes/sddf/build.sh s --precision all    # SDDF-S × 3
+bash recipes/sddf/build.sh all --precision all  # SDDF-S/M/L × 3
 ```
 
-The script prints the output path after `BIN:`. Each build directory also contains the ONNX file used for compilation, `build.log`, and `artifacts.sha256`.
+Each BIN runs as one BPU subgraph. The compiler writes `graph.json`, `build.log` and `artifacts.sha256` alongside the output folder. INT16 priority keeps some operations in INT8.
 
 ### Build from your own checkpoint
 
